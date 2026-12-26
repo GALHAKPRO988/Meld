@@ -23,6 +23,18 @@ describe("quick task parser", () => {
     expect(new Date(r.due!)).toEqual(new Date(2026, 10, 2, 17, 0, 0));
   });
 
+  it.each([
+    ["buy bread tomorrow at 10 #home", "buy bread", new Date(2026, 9, 31, 10)],
+    ["call Ana on Monday at 5pm", "call Ana", new Date(2026, 10, 2, 17)],
+    ["pay rent on 11/5", "pay rent", new Date(2026, 10, 5)],
+    ["pagar alquiler el 5/11", "pagar alquiler", new Date(2026, 10, 5)],
+    ["dentist day after tomorrow 12am", "dentist", new Date(2026, 10, 1, 0)],
+  ])("parses '%s'", (input, title, due) => {
+    const r = parseQuickTask(input, NOW);
+    expect(r.title).toBe(title);
+    expect(new Date(r.due!)).toEqual(due);
+  });
+
   it("parses priority marker", () => {
     expect(parseQuickTask("pagar factura !1", NOW).priority).toBe(1);
   });
@@ -30,10 +42,14 @@ describe("quick task parser", () => {
 
 describe("repeating tasks", () => {
   it("monthly repeat clamps to month end", () => {
-    expect(new Date(nextDue(new Date(2026, 0, 31).getTime(), "monthly"))).toEqual(new Date(2026, 1, 28));
+    expect(new Date(nextDue(new Date(2026, 0, 31).getTime(), "monthly"))).toEqual(
+      new Date(2026, 1, 28),
+    );
   });
   it("weekly repeat adds 7 days", () => {
-    expect(new Date(nextDue(new Date(2026, 9, 30).getTime(), "weekly"))).toEqual(new Date(2026, 10, 6));
+    expect(new Date(nextDue(new Date(2026, 9, 30).getTime(), "weekly"))).toEqual(
+      new Date(2026, 10, 6),
+    );
   });
 });
 
@@ -45,7 +61,11 @@ describe("task views", () => {
       newTask({ id: "c", due: new Date(2026, 9, 31).getTime() }),
       newTask({ id: "d", due: new Date(2026, 9, 30).getTime(), status: "done" }),
     ];
-    expect(filterTasks(tasks, "hoy", NOW).map((t) => t.id).sort()).toEqual(["a", "b"]);
+    expect(
+      filterTasks(tasks, "hoy", NOW)
+        .map((t) => t.id)
+        .sort(),
+    ).toEqual(["a", "b"]);
   });
   it("keeps pinned tasks ahead of the selected sort order", () => {
     const tasks = [
@@ -66,11 +86,17 @@ describe("AI access", () => {
     expect(Object.keys(tools)).not.toContain("crear_pagina");
   });
   it("disabled sections expose no tools at all", () => {
-    const tools = buildTools({ ...DEFAULT_ACCESS, tareas: { enabled: false, mode: "write" } }, noop);
+    const tools = buildTools(
+      { ...DEFAULT_ACCESS, tareas: { enabled: false, mode: "write" } },
+      noop,
+    );
     expect(Object.keys(tools).some((k) => k.includes("tarea"))).toBe(false);
   });
   it("journal stays hidden from the AI until the journal is enabled", () => {
-    const acc = effectiveAccess({ ...DEFAULT_ACCESS, diario: { enabled: true, mode: "write" } }, false);
+    const acc = effectiveAccess(
+      { ...DEFAULT_ACCESS, diario: { enabled: true, mode: "write" } },
+      false,
+    );
     expect(Object.keys(buildTools(acc, noop)).some((k) => k.includes("diario"))).toBe(false);
   });
 });
@@ -78,7 +104,9 @@ describe("AI access", () => {
 describe("markdown export", () => {
   it("writes tight lists and keeps underline/colour as inline HTML", async () => {
     const { htmlToMarkdown } = await import("@/lib/markdown");
-    const md = htmlToMarkdown('<ul><li><p>manzanas</p></li><li><p>peras</p></li></ul><p><u>sub</u> <span style="color: red">rojo</span></p>');
+    const md = htmlToMarkdown(
+      '<ul><li><p>manzanas</p></li><li><p>peras</p></li></ul><p><u>sub</u> <span style="color: red">rojo</span></p>',
+    );
     expect(md).toContain("- manzanas\n- peras");
     expect(md).toContain("<u>sub</u>");
     expect(md).toContain('<span style="color: red">rojo</span>');
@@ -100,7 +128,9 @@ describe("markdown rich blocks", () => {
   });
   it("math exports as $…$ and $$…$$ and imports back", async () => {
     const { htmlToMarkdown, markdownToHtml } = await import("@/lib/markdown");
-    const md = htmlToMarkdown('<p>Masa <span data-type="inline-math" data-latex="E=mc^2"></span></p><div data-type="block-math" data-latex="a^2+b^2"></div>');
+    const md = htmlToMarkdown(
+      '<p>Masa <span data-type="inline-math" data-latex="E=mc^2"></span></p><div data-type="block-math" data-latex="a^2+b^2"></div>',
+    );
     expect(md).toContain("$E=mc^2$");
     expect(md).toContain("$$\na^2+b^2\n$$");
     const html = markdownToHtml(md);
@@ -119,9 +149,14 @@ describe("updater", () => {
   });
   it("detects newer tag", () => expect(compareVersions("v1.0.1", "1.0.0")).toBeGreaterThan(0));
   it("android gets apk, windows gets exe", () => {
-    const a = [{ name: "meld.exe", browser_download_url: "e" }, { name: "meld.apk", browser_download_url: "a" }];
+    const a = [
+      { name: "meld.exe", browser_download_url: "e" },
+      { name: "meld.apk", browser_download_url: "a" },
+    ];
     expect(pickAsset(a, "android")?.name).toBe("meld.apk");
     expect(pickAsset(a, "windows")?.name).toBe("meld.exe");
-    expect(pickAsset([...a, { name: "meld.ipa", browser_download_url: "i" }], "ios")).toBeUndefined();
+    expect(
+      pickAsset([...a, { name: "meld.ipa", browser_download_url: "i" }], "ios"),
+    ).toBeUndefined();
   });
 });

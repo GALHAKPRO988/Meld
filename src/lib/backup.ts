@@ -1,5 +1,5 @@
+import { t } from "@/lib/i18n";
 import { db } from "./db";
-
 const blobToDataUrl = (b: Blob) =>
   new Promise<string>((res, rej) => {
     const r = new FileReader();
@@ -7,20 +7,36 @@ const blobToDataUrl = (b: Blob) =>
     r.onerror = () => rej(r.error);
     r.readAsDataURL(b);
   });
-
 export async function exportAll() {
-  const [pages, tasks, events, folders, tags, journal, attachments, chats, templates] =
-    await Promise.all([
-      db.pages.toArray(),
-      db.tasks.toArray(),
-      db.events.toArray(),
-      db.folders.toArray(),
-      db.tags.toArray(),
-      db.journal.toArray(),
-      db.attachments.toArray(),
-      db.chats.toArray(),
-      db.templates.toArray(),
-    ]);
+  const [
+    pages,
+    tasks,
+    links,
+    events,
+    folders,
+    tags,
+    journal,
+    attachments,
+    chats,
+    templates,
+    habits,
+    habitLogs,
+    schedules,
+  ] = await Promise.all([
+    db.pages.toArray(),
+    db.tasks.toArray(),
+    db.links.toArray(),
+    db.events.toArray(),
+    db.folders.toArray(),
+    db.tags.toArray(),
+    db.journal.toArray(),
+    db.attachments.toArray(),
+    db.chats.toArray(),
+    db.templates.toArray(),
+    db.habits.toArray(),
+    db.habitLogs.toArray(),
+    db.schedules.toArray(),
+  ]);
   const att = await Promise.all(
     attachments.map(async (a) => ({
       id: a.id,
@@ -36,6 +52,7 @@ export async function exportAll() {
     exportedAt: new Date().toISOString(),
     pages,
     tasks,
+    links,
     events,
     folders,
     tags,
@@ -43,29 +60,30 @@ export async function exportAll() {
     attachments: att,
     chats,
     templates,
+    habits,
+    habitLogs,
+    schedules,
   };
 }
-
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 1e3);
 }
-
 const stamp = () => new Date().toISOString().slice(0, 10);
-const safe = (s: string) => (s || "Sin título").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80);
-
+const safe = (s: string) => (s || t("Untitled")).replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80);
 export async function downloadJson() {
   const data = await exportAll();
   download(
-    new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+    new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    }),
     `meld-${stamp()}.json`,
   );
 }
-
 export async function downloadZip() {
   const { default: JSZip } = await import("jszip");
   const data = await exportAll();
@@ -75,39 +93,41 @@ export async function downloadZip() {
     const f = data.folders.find((x) => x.id === id);
     return f ? `${folderPath(f.parentId)}${safe(f.name)}/` : "";
   };
-  const used = new Set<string>();
+  const used = new Set();
   for (const p of data.pages) {
     let path = `paginas/${folderPath(p.folderId)}${safe(p.title)}.md`;
     let n = 2;
     while (used.has(path)) path = path.replace(/( \(\d+\))?\.md$/, ` (${n++}).md`);
     used.add(path);
-    zip.file(path, `# ${p.title || "Sin título"}\n\n${p.markdown}`);
+    zip.file(path, `# ${p.title || t("Untitled")}\n\n${p.markdown}`);
   }
-  for (const j of data.journal) zip.file(`diario/${j.id}.md`, j.markdown);
+  for (const j of data.journal) zip.file(`journal/${j.id}.md`, j.markdown);
   zip.file("meld.json", JSON.stringify(data, null, 2));
-  const blob = await zip.generateAsync({ type: "blob" });
-  download(blob, `meld-${stamp()}.zip`);
+  download(
+    await zip.generateAsync({
+      type: "blob",
+    }),
+    `meld-${stamp()}.zip`,
+  );
 }
-
 export async function importJson(file: File) {
   const data = JSON.parse(await file.text());
-  if (data?.app !== "meld") throw new Error("Este archivo no es una copia de Meld.");
+  if (data?.app !== "meld") throw new Error(t("This file is not a Meld backup."));
   const attachments = await Promise.all(
-    (data.attachments ?? []).map(
-      async (a: { id: string; type: string; name: string; createdAt: number; data: string }) => ({
-        id: a.id,
-        type: a.type,
-        name: a.name,
-        createdAt: a.createdAt,
-        blob: await (await fetch(a.data)).blob(),
-      }),
-    ),
+    (data.attachments ?? []).map(async (a) => ({
+      id: a.id,
+      type: a.type,
+      name: a.name,
+      createdAt: a.createdAt,
+      blob: await (await fetch(a.data)).blob(),
+    })),
   );
   await db.transaction(
     "rw",
     [
       db.pages,
       db.tasks,
+      db.links,
       db.events,
       db.folders,
       db.tags,
@@ -115,10 +135,14 @@ export async function importJson(file: File) {
       db.attachments,
       db.chats,
       db.templates,
+      db.habits,
+      db.habitLogs,
+      db.schedules,
     ],
     async () => {
       await db.pages.bulkPut(data.pages ?? []);
       await db.tasks.bulkPut(data.tasks ?? []);
+      await db.links.bulkPut(data.links ?? []);
       await db.events.bulkPut(data.events ?? []);
       await db.folders.bulkPut(data.folders ?? []);
       await db.tags.bulkPut(data.tags ?? []);
@@ -126,10 +150,12 @@ export async function importJson(file: File) {
       await db.attachments.bulkPut(attachments);
       await db.chats.bulkPut(data.chats ?? []);
       await db.templates.bulkPut(data.templates ?? []);
+      await db.habits.bulkPut(data.habits ?? []);
+      await db.habitLogs.bulkPut(data.habitLogs ?? []);
+      await db.schedules.bulkPut(data.schedules ?? []);
     },
   );
 }
-
 export async function wipeAll() {
   await Promise.all(
     db.tables.filter((table) => table.name !== "templates").map((table) => table.clear()),

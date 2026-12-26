@@ -14,7 +14,12 @@ import { Route as AjustesRouteImport } from './routes/ajustes'
 import { Route as BuscarRouteImport } from './routes/buscar'
 import { Route as CalendarioRouteImport } from './routes/calendario'
 import { Route as CarpetasRouteImport } from './routes/carpetas'
+import { Route as ChatRouteImport } from './routes/chat'
+import { Route as ChatsRouteImport } from './routes/chats'
 import { Route as DiarioRouteImport } from './routes/diario'
+import { Route as EnlacesRouteImport } from './routes/enlaces'
+import { Route as HabitosRouteImport } from './routes/habitos'
+import { Route as HorariosRouteImport } from './routes/horarios'
 import { Route as PapeleraRouteImport } from './routes/papelera'
 import { Route as TagsRouteImport } from './routes/tags'
 import { Route as TareasRouteImport } from './routes/tareas'
@@ -46,9 +51,34 @@ const CarpetasRoute = CarpetasRouteImport.update({
   path: '/carpetas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChatRoute = ChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatsRoute = ChatsRouteImport.update({
+  id: '/chats',
+  path: '/chats',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DiarioRoute = DiarioRouteImport.update({
   id: '/diario',
   path: '/diario',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnlacesRoute = EnlacesRouteImport.update({
+  id: '/enlaces',
+  path: '/enlaces',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HabitosRoute = HabitosRouteImport.update({
+  id: '/habitos',
+  path: '/habitos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HorariosRoute = HorariosRouteImport.update({
+  id: '/horarios',
+  path: '/horarios',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PapeleraRoute = PapeleraRouteImport.update({
@@ -83,7 +113,12 @@ export interface FileRoutesByFullPath {
   '/buscar': typeof BuscarRoute
   '/calendario': typeof CalendarioRoute
   '/carpetas': typeof CarpetasRoute
+  '/chat': typeof ChatRoute
+  '/chats': typeof ChatsRoute
   '/diario': typeof DiarioRoute
+  '/enlaces': typeof EnlacesRoute
+  '/habitos': typeof HabitosRoute
+  '/horarios': typeof HorariosRoute
   '/papelera': typeof PapeleraRoute
   '/tags': typeof TagsRoute
   '/tareas': typeof TareasRoute
@@ -96,7 +131,12 @@ export interface FileRoutesByTo {
   '/buscar': typeof BuscarRoute
   '/calendario': typeof CalendarioRoute
   '/carpetas': typeof CarpetasRoute
+  '/chat': typeof ChatRoute
+  '/chats': typeof ChatsRoute
   '/diario': typeof DiarioRoute
+  '/enlaces': typeof EnlacesRoute
+  '/habitos': typeof HabitosRoute
+  '/horarios': typeof HorariosRoute
   '/papelera': typeof PapeleraRoute
   '/tags': typeof TagsRoute
   '/tareas': typeof TareasRoute
@@ -110,7 +150,12 @@ export interface FileRoutesById {
   '/buscar': typeof BuscarRoute
   '/calendario': typeof CalendarioRoute
   '/carpetas': typeof CarpetasRoute
+  '/chat': typeof ChatRoute
+  '/chats': typeof ChatsRoute
   '/diario': typeof DiarioRoute
+  '/enlaces': typeof EnlacesRoute
+  '/habitos': typeof HabitosRoute
+  '/horarios': typeof HorariosRoute
   '/papelera': typeof PapeleraRoute
   '/tags': typeof TagsRoute
   '/tareas': typeof TareasRoute
@@ -125,7 +170,12 @@ export interface FileRouteTypes {
     | '/buscar'
     | '/calendario'
     | '/carpetas'
+    | '/chat'
+    | '/chats'
     | '/diario'
+    | '/enlaces'
+    | '/habitos'
+    | '/horarios'
     | '/papelera'
     | '/tags'
     | '/tareas'
@@ -138,7 +188,12 @@ export interface FileRouteTypes {
     | '/buscar'
     | '/calendario'
     | '/carpetas'
+    | '/chat'
+    | '/chats'
     | '/diario'
+    | '/enlaces'
+    | '/habitos'
+    | '/horarios'
     | '/papelera'
     | '/tags'
     | '/tareas'
@@ -151,7 +206,12 @@ export interface FileRouteTypes {
     | '/buscar'
     | '/calendario'
     | '/carpetas'
+    | '/chat'
+    | '/chats'
     | '/diario'
+    | '/enlaces'
+    | '/habitos'
+    | '/horarios'
     | '/papelera'
     | '/tags'
     | '/tareas'
@@ -165,7 +225,12 @@ export interface RootRouteChildren {
   BuscarRoute: typeof BuscarRoute
   CalendarioRoute: typeof CalendarioRoute
   CarpetasRoute: typeof CarpetasRoute
+  ChatRoute: typeof ChatRoute
+  ChatsRoute: typeof ChatsRoute
   DiarioRoute: typeof DiarioRoute
+  EnlacesRoute: typeof EnlacesRoute
+  HabitosRoute: typeof HabitosRoute
+  HorariosRoute: typeof HorariosRoute
   PapeleraRoute: typeof PapeleraRoute
   TagsRoute: typeof TagsRoute
   TareasRoute: typeof TareasRoute
@@ -210,11 +275,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CarpetasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/chat': {
+      id: '/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chats': {
+      id: '/chats'
+      path: '/chats'
+      fullPath: '/chats'
+      preLoaderRoute: typeof ChatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/diario': {
       id: '/diario'
       path: '/diario'
       fullPath: '/diario'
       preLoaderRoute: typeof DiarioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/enlaces': {
+      id: '/enlaces'
+      path: '/enlaces'
+      fullPath: '/enlaces'
+      preLoaderRoute: typeof EnlacesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/habitos': {
+      id: '/habitos'
+      path: '/habitos'
+      fullPath: '/habitos'
+      preLoaderRoute: typeof HabitosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/horarios': {
+      id: '/horarios'
+      path: '/horarios'
+      fullPath: '/horarios'
+      preLoaderRoute: typeof HorariosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/papelera': {
@@ -261,7 +361,12 @@ const rootRouteChildren: RootRouteChildren = {
   BuscarRoute: BuscarRoute,
   CalendarioRoute: CalendarioRoute,
   CarpetasRoute: CarpetasRoute,
+  ChatRoute: ChatRoute,
+  ChatsRoute: ChatsRoute,
   DiarioRoute: DiarioRoute,
+  EnlacesRoute: EnlacesRoute,
+  HabitosRoute: HabitosRoute,
+  HorariosRoute: HorariosRoute,
   PapeleraRoute: PapeleraRoute,
   TagsRoute: TagsRoute,
   TareasRoute: TareasRoute,
@@ -271,13 +376,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

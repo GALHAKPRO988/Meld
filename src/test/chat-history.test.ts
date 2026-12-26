@@ -47,7 +47,7 @@ describe("chat history", () => {
       useSettings.getState().setLockPastJournalEntries(true);
       await expect(
         saveJournal("2000-01-01", { html: "<p>Texto</p>", markdown: "Texto" }),
-      ).rejects.toThrow("protegida");
+      ).rejects.toThrow("protected");
     } finally {
       useSettings.getState().setLockPastJournalEntries(original);
     }

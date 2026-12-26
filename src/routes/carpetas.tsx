@@ -1,26 +1,11 @@
-import type React from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useLiveQuery } from "dexie-react-hooks";
-import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import {
-  ChevronRight,
-  FolderInput,
-  FolderPlus,
-  LayoutGrid,
-  ListTree,
-  MoreHorizontal,
-  Pencil,
-  Trash2,
-} from "lucide-react";
-import { PageHeader } from "@/components/PageHeader";
-import { GlassButton, GlassSheet } from "@/components/glass/Glass";
+import { t } from "@/lib/i18n";
 import { FolderTreeSheet } from "@/components/FolderPicker";
 import { IconPicker } from "@/components/IconPicker";
 import { DRAG_MIME, PageItem, SectionTitle, TaskItem } from "@/components/ItemRows";
+import { PageHeader } from "@/components/PageHeader";
+import { GlassButton, GlassSheet } from "@/components/glass/Glass";
 import { TaskEditSheet } from "@/components/tasks/TaskSheets";
-import { db, uid, type Folder, type Id, type Task } from "@/lib/db";
+import { db, uid, type Folder, type Id } from "@/lib/db";
 import {
   childrenOf,
   deleteFolder,
@@ -30,63 +15,71 @@ import {
   moveFolder,
 } from "@/lib/folders";
 import { cn } from "@/lib/utils";
-
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useLiveQuery } from "dexie-react-hooks";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ChevronRight,
+  Ellipsis,
+  FolderInput,
+  FolderPlus,
+  LayoutGrid,
+  ListTree,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
 interface FolderSearch {
   id?: string;
 }
-
 export const Route = createFileRoute("/carpetas")({
-  validateSearch: (s: Record<string, unknown>): FolderSearch =>
-    typeof s["id"] === "string" && s["id"] ? { id: s["id"] } : {},
-  head: () => ({
-    meta: [
-      { title: "Carpetas · Meld" },
-      { name: "description", content: "Organiza páginas y tareas en carpetas anidadas en Meld." },
-      { property: "og:title", content: "Carpetas · Meld" },
-      { property: "og:description", content: "Carpetas anidadas con páginas y tareas." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  validateSearch: (s) =>
+    typeof s["id"] === "string" && s["id"]
+      ? {
+          id: s["id"],
+        }
+      : {},
+  head: () => ({ meta: [{ title: t("Folders · Meld") }] }),
   component: Folders,
 });
-
-type Moving = { kind: "page" | "task" | "folder"; id: Id; current: Id | null } | null;
-
+type Moving = {
+  kind: "page" | "task" | "folder";
+  id: Id;
+  current: Id | null;
+} | null;
 function Folders() {
   const { id } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [tree, setTree] = useState(false);
-  const [collapsed, setCollapsed] = useState<Set<Id>>(new Set());
+  const [collapsed, setCollapsed] = useState(new Set());
   const [creating, setCreating] = useState(false);
   const [options, setOptions] = useState(false);
-  const [moving, setMoving] = useState<Moving>(null);
-  const [editing, setEditing] = useState<Task | null>(null);
-
+  const [moving, setMoving] = useState<any>(null);
+  const [editing, setEditing] = useState<any>(null);
   const data = useLiveQuery(async () => {
     const [folders, allPages, allTasks] = await Promise.all([
       db.folders.toArray(),
       db.pages.toArray(),
       db.tasks.toArray(),
     ]);
-    const pages = allPages.filter((page) => !page.deletedAt);
-    const tasks = allTasks.filter((task) => !task.deletedAt);
-    return { folders, pages, tasks };
+    return {
+      folders,
+      pages: allPages.filter((page) => !page.deletedAt),
+      tasks: allTasks.filter((task) => !task.deletedAt),
+    };
   }, []);
-
   const folders = data?.folders ?? [];
   const current = id ? folders.find((f) => f.id === id) : undefined;
   const currentId = current?.id ?? null;
   const path = folderPath(folders, currentId);
-
   const counts = useMemo(() => {
-    const m = new Map<Id | null, number>();
+    const m = new Map();
     for (const x of [...(data?.pages ?? []), ...(data?.tasks ?? [])])
       m.set(x.folderId, (m.get(x.folderId) ?? 0) + 1);
     for (const f of folders) if (f.parentId) m.set(f.parentId, (m.get(f.parentId) ?? 0) + 1);
     return m;
   }, [data, folders]);
-
   const subfolders = childrenOf(folders, currentId);
   const pages = (data?.pages ?? [])
     .filter((p) => p.folderId === currentId)
@@ -94,97 +87,145 @@ function Folders() {
   const tasks = (data?.tasks ?? [])
     .filter((t) => t.folderId === currentId)
     .sort((a, b) => Number(a.status === "done") - Number(b.status === "done") || a.order - b.order);
-  const open = (fid: Id | null) => void navigate({ search: fid ? { id: fid } : {} });
-
-  const doMove = async (target: Id | null) => {
+  const open = (fid) =>
+    void navigate({
+      search: fid
+        ? {
+            id: fid,
+          }
+        : {},
+    });
+  const doMove = async (target) => {
     if (!moving) return;
     try {
       if (moving.kind === "folder") await moveFolder(moving.id, target);
       else if (moving.kind === "page")
-        await db.pages.update(moving.id, { folderId: target, updatedAt: Date.now() });
-      else await db.tasks.update(moving.id, { folderId: target, updatedAt: Date.now() });
-      const name = target ? folders.find((f) => f.id === target)?.name : "Sin carpeta";
-      toast(`Movido a ${name}`, {
-        action: { label: "Deshacer", onClick: () => void undoMove(moving) },
+        await db.pages.update(moving.id, {
+          folderId: target,
+          updatedAt: Date.now(),
+        });
+      else
+        await db.tasks.update(moving.id, {
+          folderId: target,
+          updatedAt: Date.now(),
+        });
+      const name = target ? folders.find((f) => f.id === target)?.name : t("No folder");
+      toast(t("Moved to {0}", name), {
+        action: {
+          label: t("Undo"),
+          onClick: () => void undoMove(moving),
+        },
       });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo mover");
+      toast.error(e instanceof Error ? e.message : t("Could not move"));
     }
   };
-  const undoMove = async (m: NonNullable<Moving>) => {
+  const undoMove = async (m) => {
     if (m.kind === "folder")
-      await db.folders.update(m.id, { parentId: m.current, updatedAt: Date.now() });
+      await db.folders.update(m.id, {
+        parentId: m.current,
+        updatedAt: Date.now(),
+      });
     else if (m.kind === "page")
-      await db.pages.update(m.id, { folderId: m.current, updatedAt: Date.now() });
-    else await db.tasks.update(m.id, { folderId: m.current, updatedAt: Date.now() });
+      await db.pages.update(m.id, {
+        folderId: m.current,
+        updatedAt: Date.now(),
+      });
+    else
+      await db.tasks.update(m.id, {
+        folderId: m.current,
+        updatedAt: Date.now(),
+      });
   };
-
-  const [over, setOver] = useState<Id | null>(null);
-  const dropProps = (target: Id) => ({
-    onDragOver: (e: React.DragEvent) => {
-      if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
+  const [over, setOver] = useState<any>(null);
+  const dropProps = (target) => ({
+    onDragOver: (e) => {
+      if (!e.dataTransfer.types.includes("application/x-meld-item")) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
       if (over !== target) setOver(target);
     },
     onDragLeave: () => setOver((o) => (o === target ? null : o)),
-    onDrop: async (e: React.DragEvent) => {
+    onDrop: async (e) => {
       e.preventDefault();
       setOver(null);
-      const [kind, itemId] = e.dataTransfer.getData(DRAG_MIME).split(":") as ["page" | "task", Id];
+      const [kind, itemId] = e.dataTransfer.getData(DRAG_MIME).split(":");
       if (!itemId) return;
-      const m = { kind, id: itemId, current: currentId } as NonNullable<Moving>;
+      const m = {
+        kind,
+        id: itemId,
+        current: currentId,
+      };
       if (kind === "page")
-        await db.pages.update(itemId, { folderId: target, updatedAt: Date.now() });
-      else await db.tasks.update(itemId, { folderId: target, updatedAt: Date.now() });
-      toast(`Movido a ${folders.find((f) => f.id === target)?.name ?? "carpeta"}`, {
-        action: { label: "Deshacer", onClick: () => void undoMove(m) },
+        await db.pages.update(itemId, {
+          folderId: target,
+          updatedAt: Date.now(),
+        });
+      else
+        await db.tasks.update(itemId, {
+          folderId: target,
+          updatedAt: Date.now(),
+        });
+      toast(t("Moved to {0}", folders.find((f) => f.id === target)?.name ?? "carpeta"), {
+        action: {
+          label: t("Undo"),
+          onClick: () => void undoMove(m),
+        },
       });
     },
   });
-
-  const moveBtn = (kind: "page" | "task", itemId: Id) => (
+  const moveBtn = (kind, itemId) => (
     <button
       type="button"
-      aria-label="Mover a otra carpeta"
-      onClick={() => setMoving({ kind, id: itemId, current: currentId })}
+      aria-label={t("Move to another folder")}
+      onClick={() =>
+        setMoving({
+          kind,
+          id: itemId,
+          current: currentId,
+        })
+      }
       className="p-1.5 text-muted-foreground"
     >
       <FolderInput className="h-4 w-4" />
     </button>
   );
-
   if (id && data && !current)
     return (
       <div className="min-h-dvh">
-        <PageHeader title="Carpetas" />
+        <PageHeader title={t("Folders")} />
         <div className="px-6 py-16 text-center">
-          <p className="mb-4 text-muted-foreground">Esta carpeta ya no existe.</p>
+          <p className="mb-4 text-muted-foreground">{t("This folder no longer exists.")}</p>
           <button
             type="button"
             onClick={() => open(null)}
             className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
           >
-            Ver carpetas
+            {t("View folders")}
           </button>
         </div>
       </div>
     );
-
   return (
     <div className="min-h-dvh pb-16">
       <PageHeader
-        title={current ? `${current.icon} ${current.name}` : "Carpetas"}
+        title={current ? `${current.icon} ${current.name}` : t("Folders")}
         subtitle={
           current ? (
-            <nav className="flex flex-wrap items-center gap-1" aria-label="Ruta de carpetas">
+            <nav className="flex flex-wrap items-center gap-1" aria-label={t("Folder path")}>
               <Link to="/carpetas" className="hover:text-foreground">
-                Carpetas
+                {t("Folders")}
               </Link>
               {path.slice(0, -1).map((f) => (
                 <span key={f.id} className="inline-flex items-center gap-1">
                   <ChevronRight className="h-3 w-3" />
-                  <Link to="/carpetas" search={{ id: f.id }} className="hover:text-foreground">
+                  <Link
+                    to="/carpetas"
+                    search={{
+                      id: f.id,
+                    }}
+                    className="hover:text-foreground"
+                  >
                     {f.name}
                   </Link>
                 </span>
@@ -199,7 +240,7 @@ function Folders() {
             {!current && (
               <GlassButton
                 size="md"
-                aria-label={tree ? "Vista de cuadrícula" : "Vista de árbol"}
+                aria-label={tree ? t("Grid view") : t("Tree view")}
                 onClick={() => setTree((v) => !v)}
               >
                 {tree ? <LayoutGrid className="h-5 w-5" /> : <ListTree className="h-5 w-5" />}
@@ -208,15 +249,15 @@ function Folders() {
             {current && (
               <GlassButton
                 size="md"
-                aria-label="Opciones de carpeta"
+                aria-label={t("Folder options")}
                 onClick={() => setOptions(true)}
               >
-                <MoreHorizontal className="h-5 w-5" />
+                <Ellipsis className="h-5 w-5" />
               </GlassButton>
             )}
             <GlassButton
               size="md"
-              aria-label={current ? "Nueva subcarpeta" : "Nueva carpeta"}
+              aria-label={current ? t("New subfolder") : t("New folder")}
               onClick={() => setCreating(true)}
             >
               <FolderPlus className="h-5 w-5" />
@@ -224,10 +265,10 @@ function Folders() {
           </>
         }
       />
-
       <div className="px-4">
         {tree && !current ? (
           <ul className="glass flex flex-col rounded-3xl p-1.5">
+            {/* @ts-expect-error types lost in the 1.5.0 recovery */}
             {flattenTree(folders, collapsed).map(({ folder, depth, hasChildren }) => (
               <li
                 key={folder.id}
@@ -236,11 +277,13 @@ function Folders() {
                   "relative z-10 flex items-center rounded-2xl",
                   over === folder.id && "bg-primary/15 ring-1 ring-primary/50",
                 )}
-                style={{ paddingLeft: depth * 18 }}
+                style={{
+                  paddingLeft: depth * 18,
+                }}
               >
                 <button
                   type="button"
-                  aria-label={collapsed.has(folder.id) ? "Expandir" : "Contraer"}
+                  aria-label={collapsed.has(folder.id) ? t("Expand") : t("Collapse folder")}
                   onClick={() =>
                     setCollapsed((s) => {
                       const n = new Set(s);
@@ -276,7 +319,7 @@ function Folders() {
             ))}
             {folders.length === 0 && (
               <li className="relative z-10 py-8 text-center text-sm text-muted-foreground">
-                Aún no hay carpetas.
+                {t("There are no folders yet.")}
               </li>
             )}
           </ul>
@@ -289,10 +332,21 @@ function Folders() {
                     <motion.li
                       key={f.id}
                       layout
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.9 }}
-                      transition={{ delay: i * 0.03 }}
+                      initial={{
+                        opacity: 0,
+                        y: 12,
+                      }}
+                      animate={{
+                        opacity: 1,
+                        y: 0,
+                      }}
+                      exit={{
+                        opacity: 0,
+                        scale: 0.9,
+                      }}
+                      transition={{
+                        delay: i * 0.03,
+                      }}
                       className="relative"
                       {...dropProps(f.id)}
                     >
@@ -309,15 +363,22 @@ function Folders() {
                           <div className="mb-2 text-3xl">{f.icon}</div>
                           <div className="truncate pr-6 font-semibold">{f.name}</div>
                           <div className="text-xs text-muted-foreground">
-                            {counts.get(f.id) ?? 0}{" "}
-                            {(counts.get(f.id) ?? 0) === 1 ? "elemento" : "elementos"}
+                            {(counts.get(f.id) ?? 0) === 1
+                              ? t("1 item")
+                              : t("{0} items", counts.get(f.id) ?? 0)}
                           </div>
                         </div>
                       </button>
                       <button
                         type="button"
-                        aria-label={`Mover ${f.name}`}
-                        onClick={() => setMoving({ kind: "folder", id: f.id, current: f.parentId })}
+                        aria-label={t("Move {0}", f.name)}
+                        onClick={() =>
+                          setMoving({
+                            kind: "folder",
+                            id: f.id,
+                            current: f.parentId,
+                          })
+                        }
                         className="absolute right-2.5 top-2.5 z-20 rounded-full p-1.5 text-muted-foreground"
                       >
                         <FolderInput className="h-4 w-4" />
@@ -327,13 +388,12 @@ function Folders() {
                 </AnimatePresence>
               </ul>
             )}
-
             {!current && (pages.length > 0 || tasks.length > 0) && (
-              <SectionTitle>Sin carpeta</SectionTitle>
+              <SectionTitle>{t("No folder")}</SectionTitle>
             )}
             {pages.length > 0 && (
               <>
-                {current && <SectionTitle>Páginas</SectionTitle>}
+                {current && <SectionTitle>{t("Pages")}</SectionTitle>}
                 <ul className="flex flex-col gap-2">
                   <AnimatePresence>
                     {pages.map((p, i) => (
@@ -351,7 +411,7 @@ function Folders() {
             )}
             {tasks.length > 0 && (
               <>
-                {current ? <SectionTitle>Tareas</SectionTitle> : <div className="h-2" />}
+                {current ? <SectionTitle>{t("Tasks")}</SectionTitle> : <div className="h-2" />}
                 <ul className="flex flex-col gap-2">
                   <AnimatePresence>
                     {tasks.map((t, i) => (
@@ -370,29 +430,38 @@ function Folders() {
             )}
             {data && subfolders.length === 0 && pages.length === 0 && tasks.length === 0 && (
               <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
+                initial={{
+                  opacity: 0,
+                }}
+                animate={{
+                  opacity: 1,
+                }}
                 className="py-16 text-center"
               >
                 <div className="mb-2 text-4xl">🗂️</div>
                 <p className="text-muted-foreground">
                   {current
-                    ? "Carpeta vacía. Mueve aquí páginas o tareas."
-                    : "Crea tu primera carpeta con el botón de arriba."}
+                    ? t("Empty folder. Move pages or tasks here.")
+                    : t("Create your first folder with the button above.")}
                 </p>
               </motion.div>
             )}
           </>
         )}
       </div>
-
       <FolderSheet open={creating} onClose={() => setCreating(false)} parentId={currentId} />
       {current && (
         <FolderOptions
           folder={current}
           open={options}
           onClose={() => setOptions(false)}
-          onMove={() => setMoving({ kind: "folder", id: current.id, current: current.parentId })}
+          onMove={() =>
+            setMoving({
+              kind: "folder",
+              id: current.id,
+              current: current.parentId,
+            })
+          }
           onDeleted={() => open(current.parentId)}
         />
       )}
@@ -401,7 +470,7 @@ function Folders() {
         onClose={() => setMoving(null)}
         value={moving?.current ?? null}
         onPick={(target) => void doMove(target)}
-        rootLabel={moving?.kind === "folder" ? "Carpetas (raíz)" : "Sin carpeta"}
+        rootLabel={moving?.kind === "folder" ? t("Folders (root)") : t("No folder")}
         disabled={
           moving?.kind === "folder"
             ? new Set([moving.id, ...descendantIds(folders, moving.id)])
@@ -412,7 +481,6 @@ function Folders() {
     </div>
   );
 }
-
 function FolderSheet({
   open,
   onClose,
@@ -428,7 +496,7 @@ function FolderSheet({
     <GlassSheet
       open={open}
       onClose={onClose}
-      title={parentId ? "Nueva subcarpeta" : "Nueva carpeta"}
+      title={parentId ? t("New subfolder") : t("New folder")}
     >
       <form
         className="flex flex-col gap-3"
@@ -458,7 +526,7 @@ function FolderSheet({
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Nombre de la carpeta"
+            placeholder={t("Folder name")}
             className="h-11 flex-1 rounded-2xl bg-muted px-3.5 text-[15px] outline-none"
           />
         </div>
@@ -468,13 +536,12 @@ function FolderSheet({
           disabled={!name.trim()}
           className="h-12 rounded-2xl bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-40"
         >
-          Crear
+          {t("Create")}
         </button>
       </form>
     </GlassSheet>
   );
 }
-
 function FolderOptions({
   folder,
   open,
@@ -493,24 +560,27 @@ function FolderOptions({
   const rename = async () => {
     const clean = name.trim();
     if (clean && clean !== folder.name)
-      await db.folders.update(folder.id, { name: clean, updatedAt: Date.now() });
+      await db.folders.update(folder.id, {
+        name: clean,
+        updatedAt: Date.now(),
+      });
     else setName(folder.name);
   };
   return (
     <GlassSheet
       open={open}
       onClose={() => {
-        void rename();
+        rename();
         setConfirm(false);
         onClose();
       }}
-      title="Carpeta"
+      title={t("Folder")}
     >
       <div className="flex flex-col gap-3">
         <label className="flex items-center gap-2 rounded-2xl bg-muted px-3.5">
           <Pencil className="h-4 w-4 text-muted-foreground" />
           <input
-            aria-label="Nombre"
+            aria-label={t("Name")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             onBlur={() => void rename()}
@@ -519,7 +589,12 @@ function FolderOptions({
         </label>
         <IconPicker
           value={folder.icon}
-          onPick={(icon) => void db.folders.update(folder.id, { icon, updatedAt: Date.now() })}
+          onPick={(icon) =>
+            void db.folders.update(folder.id, {
+              icon,
+              updatedAt: Date.now(),
+            })
+          }
         />
         <button
           type="button"
@@ -529,12 +604,13 @@ function FolderOptions({
           }}
           className="flex h-11 items-center gap-2 rounded-2xl bg-muted px-3.5 text-[15px]"
         >
-          <FolderInput className="h-4 w-4" /> Mover a otra carpeta
+          <FolderInput className="h-4 w-4" />
+          {` ${t("Move to another folder")}`}
         </button>
         {confirm ? (
           <div className="flex flex-col gap-2 rounded-2xl bg-destructive/10 p-3">
             <p className="text-sm">
-              Se eliminará la carpeta. Su contenido pasará a la carpeta superior.
+              {t("The folder will be deleted. Its content will move to the parent folder.")}
             </p>
             <div className="flex gap-2">
               <button
@@ -542,7 +618,7 @@ function FolderOptions({
                 onClick={() => setConfirm(false)}
                 className="h-10 flex-1 rounded-xl bg-muted text-sm font-medium"
               >
-                Cancelar
+                {t("Cancel")}
               </button>
               <button
                 type="button"
@@ -550,13 +626,16 @@ function FolderOptions({
                   const undo = await deleteFolder(folder.id);
                   onClose();
                   onDeleted();
-                  toast("Carpeta eliminada", {
-                    action: { label: "Deshacer", onClick: () => void undo() },
+                  toast(t("Folder deleted"), {
+                    action: {
+                      label: t("Undo"),
+                      onClick: () => void undo(),
+                    },
                   });
                 }}
                 className="h-10 flex-1 rounded-xl bg-destructive text-sm font-semibold text-destructive-foreground"
               >
-                Eliminar
+                {t("Delete")}
               </button>
             </div>
           </div>
@@ -566,7 +645,8 @@ function FolderOptions({
             onClick={() => setConfirm(true)}
             className="flex h-11 items-center gap-2 rounded-2xl px-3.5 text-[15px] text-destructive hover:bg-destructive/10"
           >
-            <Trash2 className="h-4 w-4" /> Eliminar carpeta
+            <Trash2 className="h-4 w-4" />
+            {` ${t("Delete folder")}`}
           </button>
         )}
       </div>

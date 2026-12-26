@@ -1,6 +1,6 @@
 # Meld — Roadmap
 
-## Roadmap v1.6.0
+## Roadmap v1.7.0
 
-[ ] Añadir gradients para texto en las páginas
-[ ] Añadir nueva sección de "Canvas" para pizarra libre.
+[ ] Add gradients for text in pages
+[ ] Add a new "Canvas" section for a free whiteboard.

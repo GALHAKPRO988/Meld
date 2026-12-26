@@ -1,68 +1,23 @@
 {
   "name": "meld",
-  "version": "1.1.0",
+  "version": "1.6.0",
   "private": true,
   "sideEffects": false,
   "type": "module",
-  "main": "electron/main.cjs",
   "scripts": {
-    "dev": "vite dev",
+    "dev": "vite",
     "build": "vite build",
-    "build:client": "vite build",
-    "build:ios": "vite build --mode capacitor",
-    "build:android": "vite build --mode capacitor",
-    "build:apk": "npm run build:android && cap sync android && cd android && bash ./gradlew assembleDebug",
-    "pack:win": "npm run build:client && electron-builder --win --dir",
-    "dist:win": "npm run build:client && electron-builder --win",
-    "release:win": "npm run build:client && electron-builder --win --publish always",
-    "cap:sync:ios": "cap sync ios",
-    "cap:sync:android": "cap sync android",
-    "build:dev": "vite build --mode development",
     "preview": "vite preview",
+    "tauri": "tauri",
+    "dev:desktop": "tauri dev",
+    "build:windows": "node scripts/build-windows.mjs",
+    "build:android": "node scripts/build-android.mjs",
+    "build:ios": "vite build && cap sync ios",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest"
-  },
-  "build": {
-    "appId": "net.seacraft2.meld",
-    "productName": "Meld",
-    "directories": {
-      "output": "release"
-    },
-    "artifactName": "Meld-Setup_v${version}.${ext}",
-    "files": [
-      ".output/**/*",
-      "electron/**/*",
-      "build/icon.ico"
-    ],
-    "asarUnpack": [
-      ".output/**/*",
-      "build/icon.ico"
-    ],
-    "win": {
-      "target": [
-        "nsis"
-      ],
-      "icon": "build/icon.ico"
-    },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "GALHAKPRO988",
-        "repo": "Meld"
-      }
-    ],
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "installerIcon": "build/icon.ico",
-      "uninstallerIcon": "build/icon.ico"
-    }
-  },
-  "overrides": {
-    "rolldown": "1.2.1"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.89",
@@ -71,6 +26,7 @@
     "@capacitor/android": "^8.6.0",
     "@capacitor/core": "^8.6.0",
     "@capacitor/ios": "^8.6.0",
+    "@capacitor/local-notifications": "^8.3.2",
     "@capacitor/status-bar": "^8.0.4",
     "@hookform/resolvers": "^5.2.2",
     "@openrouter/ai-sdk-provider": "^3.1.0",
@@ -101,10 +57,10 @@
     "@radix-ui/react-toggle-group": "^1.1.11",
     "@radix-ui/react-tooltip": "^1.2.8",
     "@tailwindcss/vite": "^4.2.1",
-    "@tanstack/react-query": "^5.101.1",
     "@tanstack/react-router": "1.170.41",
-    "@tanstack/react-start": "1.168.60",
     "@tanstack/router-plugin": "1.168.42",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-http": "^2.10.0",
     "@tiptap/core": "3.32.2",
     "@tiptap/extension-code-block-lowlight": "3.32.2",
     "@tiptap/extension-details": "3.32.2",
@@ -162,7 +118,7 @@
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
     "@eslint/js": "^9.32.0",
-    "@lovable.dev/vite-tanstack-config": "2.26.5",
+    "@tauri-apps/cli": "^2.13.1",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.0.0",
     "@types/node": "^22.16.5",
@@ -170,8 +126,6 @@
     "@types/react-dom": "^19.2.0",
     "@types/turndown": "^5.0.6",
     "@vitejs/plugin-react": "^5.2.0",
-    "electron": "^45.2.3",
-    "electron-builder": "^26.18.0",
     "eslint": "^9.32.0",
     "eslint-config-prettier": "^10.1.1",
     "eslint-plugin-prettier": "^5.2.6",
@@ -180,7 +134,6 @@
     "fake-indexeddb": "^6.2.6",
     "globals": "^15.15.0",
     "jsdom": "^20.0.3",
-    "nitro": "3.0.260603-beta",
     "prettier": "^3.7.3",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",

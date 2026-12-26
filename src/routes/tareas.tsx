@@ -1,15 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useLiveQuery } from "dexie-react-hooks";
-import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Plus, SlidersHorizontal } from "lucide-react";
-import { GlassPill } from "@/components/glass/Glass";
+import { t } from "@/lib/i18n";
+import { GlassButton, GlassPill, GlassSegmented } from "@/components/glass/Glass";
 import { PageHeader } from "@/components/PageHeader";
-import { GlassButton, GlassSegmented } from "@/components/glass/Glass";
 import { TaskRow } from "@/components/tasks/TaskRow";
 import { QuickAddSheet, TaskEditSheet } from "@/components/tasks/TaskSheets";
-import { db, type Task } from "@/lib/db";
+import { db } from "@/lib/db";
 import {
   EMPTY_FILTER,
   applyTaskFilter,
@@ -18,102 +12,110 @@ import {
   persistOrder,
   sortTasks,
   toggleTask,
-  type TaskFilter,
-  type TaskSort,
   type TaskView,
 } from "@/lib/tasks";
 import { moveToTrash, restoreFromTrash } from "@/lib/trash";
-
+import { createFileRoute } from "@tanstack/react-router";
+import { useLiveQuery } from "dexie-react-hooks";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowDown, ArrowUp, Plus, SlidersHorizontal } from "lucide-react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
 export const Route = createFileRoute("/tareas")({
-  head: () => ({
-    meta: [
-      { title: "Tareas · Meld" },
-      { name: "description", content: "Tus tareas de hoy, próximas y completadas en Meld." },
-      { property: "og:title", content: "Tareas · Meld" },
-      { property: "og:description", content: "Gestiona tus tareas en local." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: () => ({ meta: [{ title: t("Tasks · Meld") }] }),
   component: TasksScreen,
 });
-
 const EMPTY: Record<TaskView, string> = {
-  hoy: "Nada para hoy. Disfruta ☀️",
-  proximas: "Sin tareas programadas.",
-  todas: "Añade tu primera tarea con +",
-  completadas: "Aún no has completado nada.",
+  hoy: t("Nothing for today. Enjoy ☀️"),
+  proximas: t("No scheduled tasks."),
+  todas: t("Add your first task with +"),
+  completadas: t("You have not completed anything yet."),
 };
-
 function TasksScreen() {
   const tasks = useLiveQuery(
     async () => (await db.tasks.toArray()).filter((task) => !task.deletedAt),
     [],
   );
-  const [view, setView] = useState<TaskView>("hoy");
+  const [view, setView] = useState("hoy");
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<Task | null>(null);
-  const [filter, setFilter] = useState<TaskFilter>(EMPTY_FILTER);
-  const [sort, setSort] = useState<TaskSort>("manual");
+  const [editing, setEditing] = useState<any>(null);
+  const [filter, setFilter] = useState(EMPTY_FILTER);
+  const [sort, setSort] = useState("manual");
   const [showFilters, setShowFilters] = useState(false);
   const tags = useLiveQuery(() => db.tags.toArray(), []) ?? [];
   const folders = useLiveQuery(() => db.folders.toArray(), []) ?? [];
   const list = useMemo(
+    // @ts-expect-error types lost in the 1.5.0 recovery
     () => (tasks ? sortTasks(applyTaskFilter(filterTasks(tasks, view), filter), sort) : []),
     [tasks, view, filter, sort],
   );
   const todayProgress = useMemo(() => {
-    if (!tasks) return { total: 0, done: 0, percent: 0 };
+    if (!tasks)
+      return {
+        total: 0,
+        done: 0,
+        percent: 0,
+      };
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date();
     endOfDay.setHours(23, 59, 59, 999);
     const s = startOfDay.getTime();
     const e = endOfDay.getTime();
-
     const pendingToday = tasks.filter((t) => t.status !== "done" && t.due !== null && t.due <= e);
     const doneToday = tasks.filter(
       (t) => t.status === "done" && t.completedAt && t.completedAt >= s && t.completedAt <= e,
     );
-
     const total = pendingToday.length + doneToday.length;
     const done = doneToday.length;
-    const percent = total > 0 ? Math.round((done / total) * 100) : 0;
-    return { total, done, percent };
+    return {
+      total,
+      done,
+      percent: total > 0 ? Math.round((done / total) * 100) : 0,
+    };
   }, [tasks]);
-  const move = (i: number, d: -1 | 1) => {
+  const move = (i, d) => {
     const j = i + d;
     if (j < 0 || j >= list.length) return;
     const next = [...list];
-    [next[i], next[j]] = [next[j]!, next[i]!];
-    void persistOrder(next);
+    // @ts-expect-error types lost in the 1.5.0 recovery
+    [next[i], next[j]] = [next[j], next[i]];
+    persistOrder(next);
   };
-  const toggleIn = <T,>(arr: T[], v: T) =>
-    arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
+  const toggleIn = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const todayCount = useMemo(() => (tasks ? filterTasks(tasks, "hoy").length : 0), [tasks]);
-
-  const onToggle = async (t: Task) => {
-    const undo = await toggleTask(t);
-    if (t.status !== "done")
-      toast("Tarea completada", { action: { label: "Deshacer", onClick: () => void undo() } });
+  const onToggle = async (task) => {
+    const undo = await toggleTask(task);
+    if (task.status !== "done")
+      toast(t("Task completed"), {
+        action: {
+          label: t("Undo"),
+          onClick: () => void undo(),
+        },
+      });
   };
-  const onDelete = async (t: Task) => {
-    await moveToTrash("task", t.id);
-    toast.success("Tarea movida a la papelera", {
-      action: { label: "Deshacer", onClick: () => void restoreFromTrash("task", t.id) },
+  const onDelete = async (task) => {
+    await moveToTrash("task", task.id);
+    toast.success(t("Task moved to trash"), {
+      action: {
+        label: t("Undo"),
+        onClick: () => void restoreFromTrash("task", task.id),
+      },
     });
   };
-
   return (
     <div className="pb-safe min-h-dvh pb-28">
       <PageHeader
-        primary={{ label: "Nueva tarea", onClick: () => setAdding(true) }}
-        title="Tareas"
-        subtitle={`${todayCount} para hoy`}
+        primary={{
+          label: t("New task"),
+          onClick: () => setAdding(true),
+        }}
+        title={t("Tasks")}
+        subtitle={t("{0} for today", todayCount)}
         actions={
           <GlassButton
             size="md"
-            aria-label="Filtros y orden"
+            aria-label={t("Filters and sorting")}
             className={showFilters || isFilterActive(filter) ? "text-coral" : undefined}
             onClick={() => setShowFilters((v) => !v)}
           >
@@ -127,50 +129,79 @@ function TasksScreen() {
           value={view}
           onChange={setView}
           options={[
-            { value: "hoy", label: "Hoy" },
-            { value: "proximas", label: "Próximas" },
-            { value: "todas", label: "Todas" },
-            { value: "completadas", label: "Completadas" },
+            {
+              value: "hoy",
+              label: t("Today"),
+            },
+            {
+              value: "proximas",
+              label: t("Upcoming"),
+            },
+            {
+              value: "todas",
+              label: t("All tasks"),
+            },
+            {
+              value: "completadas",
+              label: t("Completed tasks"),
+            },
           ]}
         />
       </div>
-
       {view === "hoy" && todayProgress.total > 0 && (
         <div className="mx-4 mb-3 rounded-2xl border border-white/10 bg-surface/30 p-3 backdrop-blur-md">
           <div className="mb-1.5 flex items-center justify-between text-xs font-medium">
-            <span className="text-muted-foreground">Progreso del día</span>
+            <span className="text-muted-foreground">{t("Day progress")}</span>
             <span className="text-foreground">
-              {todayProgress.done} de {todayProgress.total} completadas ({todayProgress.percent}%)
+              {t(
+                "{0} of {1} completed ({2}%)",
+                todayProgress.done,
+                todayProgress.total,
+                todayProgress.percent,
+              )}
             </span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-muted/40">
             <motion.div
               className="h-full rounded-full bg-gradient-to-r from-coral to-emerald-400"
-              initial={{ width: 0 }}
-              animate={{ width: `${todayProgress.percent}%` }}
-              transition={{ type: "spring", stiffness: 180, damping: 20 }}
+              initial={{
+                width: 0,
+              }}
+              animate={{
+                width: `${todayProgress.percent}%`,
+              }}
+              transition={{
+                type: "spring" as const,
+                stiffness: 180,
+                damping: 20,
+              }}
             />
           </div>
         </div>
       )}
-
       {showFilters && (
         <div className="flex flex-col gap-2 px-4 pb-3 text-sm">
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
-            <span className="shrink-0 text-muted-foreground">Orden</span>
-            {(["manual", "fecha", "prioridad"] as TaskSort[]).map((o) => (
+            <span className="shrink-0 text-muted-foreground">{t("Sort by")}</span>
+            {["manual", "fecha", "prioridad"].map((o) => (
               <GlassPill key={o} active={sort === o} onClick={() => setSort(o)}>
-                {o === "manual" ? "Manual" : o === "fecha" ? "Fecha" : "Prioridad"}
+                {o === "manual" ? "Manual" : o === "fecha" ? t("Date") : t("Priority")}
               </GlassPill>
             ))}
           </div>
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
-            <span className="shrink-0 text-muted-foreground">Prioridad</span>
-            {([1, 2, 3, 4] as Task["priority"][]).map((p) => (
+            <span className="shrink-0 text-muted-foreground">{t("Priority")}</span>
+            {[1, 2, 3, 4].map((p) => (
               <GlassPill
                 key={p}
+                // @ts-expect-error types lost in the 1.5.0 recovery
                 active={filter.priorities.includes(p)}
-                onClick={() => setFilter({ ...filter, priorities: toggleIn(filter.priorities, p) })}
+                onClick={() =>
+                  setFilter({
+                    ...filter,
+                    priorities: toggleIn(filter.priorities, p),
+                  })
+                }
               >
                 P{p}
               </GlassPill>
@@ -183,32 +214,58 @@ function TasksScreen() {
                 <GlassPill
                   key={t.id}
                   active={filter.tagIds.includes(t.id)}
-                  onClick={() => setFilter({ ...filter, tagIds: toggleIn(filter.tagIds, t.id) })}
+                  onClick={() =>
+                    setFilter({
+                      ...filter,
+                      tagIds: toggleIn(filter.tagIds, t.id),
+                    })
+                  }
                 >
-                  <span className="h-2 w-2 rounded-full" style={{ background: t.color }} /> {t.name}
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{
+                      background: t.color,
+                    }}
+                  />{" "}
+                  {t.name}
                 </GlassPill>
               ))}
             </div>
           )}
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
-            <span className="shrink-0 text-muted-foreground">Carpeta</span>
+            <span className="shrink-0 text-muted-foreground">{t("Folder")}</span>
             <GlassPill
               active={filter.folderId === null}
-              onClick={() => setFilter({ ...filter, folderId: null })}
+              onClick={() =>
+                setFilter({
+                  ...filter,
+                  folderId: null,
+                })
+              }
             >
-              Todas
+              {t("All tasks")}
             </GlassPill>
             <GlassPill
               active={filter.folderId === "none"}
-              onClick={() => setFilter({ ...filter, folderId: "none" })}
+              onClick={() =>
+                setFilter({
+                  ...filter,
+                  folderId: "none",
+                })
+              }
             >
-              Sin carpeta
+              {t("No folder")}
             </GlassPill>
             {folders.map((f) => (
               <GlassPill
                 key={f.id}
                 active={filter.folderId === f.id}
-                onClick={() => setFilter({ ...filter, folderId: f.id })}
+                onClick={() =>
+                  setFilter({
+                    ...filter,
+                    folderId: f.id,
+                  })
+                }
               >
                 {f.name}
               </GlassPill>
@@ -216,12 +273,11 @@ function TasksScreen() {
           </div>
           {isFilterActive(filter) && (
             <button className="self-start text-coral" onClick={() => setFilter(EMPTY_FILTER)}>
-              Quitar filtros
+              {t("Clear filters")}
             </button>
           )}
         </div>
       )}
-
       <div className="px-4">
         {tasks === undefined ? (
           <div className="flex flex-col gap-2">
@@ -234,9 +290,15 @@ function TasksScreen() {
             {list.length === 0 ? (
               <motion.p
                 key={`empty-${view}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
+                initial={{
+                  opacity: 0,
+                }}
+                animate={{
+                  opacity: 1,
+                }}
+                exit={{
+                  opacity: 0,
+                }}
                 className="py-16 text-center text-muted-foreground"
               >
                 {EMPTY[view]}
@@ -244,29 +306,35 @@ function TasksScreen() {
             ) : (
               <motion.div
                 key={view}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
+                initial={{
+                  opacity: 0,
+                }}
+                animate={{
+                  opacity: 1,
+                }}
+                exit={{
+                  opacity: 0,
+                }}
                 className="flex flex-col gap-2"
               >
                 <AnimatePresence>
-                  {list.map((t, i) => (
-                    <div key={t.id} className="flex items-center gap-1">
+                  {list.map((task, i) => (
+                    <div key={task.id} className="flex items-center gap-1">
                       <div className="min-w-0 flex-1">
                         <ul>
                           <TaskRow
-                            task={t}
+                            task={task}
                             index={i}
-                            onToggle={() => void onToggle(t)}
-                            onDelete={() => void onDelete(t)}
-                            onOpen={() => setEditing(t)}
+                            onToggle={() => void onToggle(task)}
+                            onDelete={() => void onDelete(task)}
+                            onOpen={() => setEditing(task)}
                           />
                         </ul>
                       </div>
                       {sort === "manual" && showFilters && (
                         <div className="flex shrink-0 flex-col">
                           <button
-                            aria-label="Subir"
+                            aria-label={t("Move up")}
                             disabled={i === 0}
                             onClick={() => move(i, -1)}
                             className="p-1 text-muted-foreground disabled:opacity-30"
@@ -274,7 +342,7 @@ function TasksScreen() {
                             <ArrowUp className="h-4 w-4" />
                           </button>
                           <button
-                            aria-label="Bajar"
+                            aria-label={t("Move down")}
                             disabled={i === list.length - 1}
                             onClick={() => move(i, 1)}
                             className="p-1 text-muted-foreground disabled:opacity-30"
@@ -292,21 +360,19 @@ function TasksScreen() {
         )}
         {list.length > 0 && (
           <p className="mt-4 text-center text-xs text-muted-foreground">
-            Desliza → para completar, ← para eliminar
+            {t("Swipe → to complete, ← to delete")}
           </p>
         )}
       </div>
-
       <div className="pb-safe app-col fixed inset-x-0 bottom-0 z-30 flex lg:hidden justify-end px-5 pb-5">
         <GlassButton
-          aria-label="Nueva tarea"
+          aria-label={t("New task")}
           onClick={() => setAdding(true)}
           className="glass-strong"
         >
           <Plus className="h-7 w-7" />
         </GlassButton>
       </div>
-
       <QuickAddSheet open={adding} onClose={() => setAdding(false)} defaultToday={view === "hoy"} />
       <TaskEditSheet task={editing} onClose={() => setEditing(null)} />
     </div>

@@ -1,7 +1,6 @@
+import { language, t } from "@/lib/i18n";
 import Dexie, { type EntityTable } from "dexie";
-
 export type Id = string;
-
 export interface Page {
   id: Id;
   title: string;
@@ -12,20 +11,20 @@ export interface Page {
   folderId: Id | null;
   tagIds: Id[];
   pinned: 0 | 1;
+  reminderAt?: number | null;
+  reminderMessage?: string | null;
   createdAt: number;
   updatedAt: number;
   deletedAt?: number | null;
 }
-
 export type Priority = 1 | 2 | 3 | 4;
-export type Repeat = "none" | "daily" | "weekly" | "monthly" | "custom";
-
+export type Repeat =
+  "none" | "daily" | "weekdays" | "weekends" | "weekly" | "monthly" | "yearly" | "custom";
 export interface Subtask {
   id: Id;
   title: string;
   done: boolean;
 }
-
 export interface Task {
   id: Id;
   title: string;
@@ -46,10 +45,10 @@ export interface Task {
   updatedAt: number;
   deletedAt?: number | null;
 }
-
 export interface CalendarEvent {
   id: Id;
   title: string;
+  kind?: "event" | "reminder";
   start: number;
   end: number;
   allDay: boolean;
@@ -61,7 +60,6 @@ export interface CalendarEvent {
   createdAt: number;
   updatedAt: number;
 }
-
 export interface Folder {
   id: Id;
   name: string;
@@ -71,14 +69,12 @@ export interface Folder {
   createdAt: number;
   updatedAt?: number;
 }
-
 export interface Tag {
   id: Id;
   name: string;
   color: string;
   createdAt: number;
 }
-
 export interface JournalEntry {
   id: string; // yyyy-mm-dd
   html: string;
@@ -86,7 +82,6 @@ export interface JournalEntry {
   mood: string | null;
   updatedAt: number;
 }
-
 export interface Attachment {
   id: Id;
   blob: Blob;
@@ -94,20 +89,17 @@ export interface Attachment {
   name: string;
   createdAt: number;
 }
-
 export interface StoredChatMessage {
   id: Id;
   role: "user" | "assistant";
   text: string;
 }
-
 export interface StoredChat {
   id: Id;
   title: string;
   messages: StoredChatMessage[];
   updatedAt: number;
 }
-
 export interface Template {
   id: Id;
   title: string;
@@ -119,81 +111,157 @@ export interface Template {
   isBuiltin: boolean;
   createdAt: number;
 }
+export interface SavedLink {
+  id: Id;
+  url: string;
+  title: string;
+  description: string;
+  favicon?: string | null;
+  image?: string | null;
+  action?: string | null;
+  timeframe?: string | null;
+  targetDate?: number | null;
+  done: boolean;
+  tagIds?: Id[];
+  createdAt: number;
+  updatedAt: number;
+}
+export interface Habit {
+  id: Id;
+  title: string;
+  icon: string;
+  color: string;
+  targetDaysPerWeek: number;
+  archived: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+export interface HabitLog {
+  id: Id;
+  habitId: Id;
+  date: string; // yyyy-mm-dd
+  completed: boolean;
+  completedAt?: number;
+  updatedAt?: number;
+}
+export interface Schedule {
+  id: Id;
+  title: string;
+  description?: string;
+  columns: string[];
+  rows: { label: string; cells: string[] }[];
+  aiRead: boolean;
+  aiWrite: boolean;
+  createdAt?: number;
+  updatedAt: number;
+}
+export interface SyncTombstone {
+  id: string;
+  table: string;
+  recordId: Id;
+  deletedAt: number;
+}
+/** First page of a new installation. */
+const WELCOME_PAGE = {
+  en: {
+    html: `<h1>Welcome to Meld 👋</h1><p>Your personal organizer. Everything is saved locally; if you want, you can sync directly with your other devices from Settings.</p><h2>First steps</h2><ul><li><p>Type <strong>/</strong> in a page to insert headings, lists, tables, formulas…</p></li><li><p>Use <strong>[[</strong> to link to another page.</p></li><li><p>Organize everything with <strong>Folders</strong> and <strong>Tags</strong>.</p></li><li><p>Plan in <strong>Tasks</strong> and <strong>Calendar</strong>.</p></li><li><p>Turn on the <strong>Journal</strong> from the menu if you want to write every day.</p></li></ul><h2>AI assistant</h2><p>Add your key in <strong>Settings</strong> and ask it to create tasks, pages or events for you. Use the wrench to choose which sections it can access.</p><p>You can delete this page whenever you like.</p>`,
+    markdown: `# Welcome to Meld 👋
 
-export const BUILTIN_TEMPLATES: Template[] = [
+Your personal organizer. Everything is saved locally; if you want, you can sync directly with your other devices from Settings.
+
+## First steps
+- Type **/** in a page to insert headings, lists, tables, formulas…
+- Use **[[** to link to another page.
+- Organize everything with **Folders** and **Tags**.
+- Plan in **Tasks** and **Calendar**.
+- Turn on the **Journal** from the menu if you want to write every day.
+
+## AI assistant
+Add your key in **Settings** and ask it to create tasks, pages or events for you. Use the wrench to choose which sections it can access.
+
+You can delete this page whenever you like.`,
+  },
+  es: {
+    html: `<h1>Bienvenido a Meld 👋</h1><p>Tu organizador personal. Todo se guarda localmente; si quieres, puedes sincronizar directamente con tus otros dispositivos desde Ajustes.</p><h2>Primeros pasos</h2><ul><li><p>Escribe <strong>/</strong> en una página para insertar títulos, listas, tablas, fórmulas…</p></li><li><p>Usa <strong>[[</strong> para enlazar a otra página.</p></li><li><p>Organiza todo en <strong>Carpetas</strong> y <strong>Tags</strong>.</p></li><li><p>Planifica en <strong>Tareas</strong> y <strong>Calendario</strong>.</p></li><li><p>Activa el <strong>Diario</strong> desde el menú si quieres escribir cada día.</p></li></ul><h2>Asistente IA</h2><p>Añade tu clave en <strong>Ajustes</strong> y pídele que cree tareas, páginas o eventos por ti. Con la llave inglesa eliges a qué secciones puede acceder.</p><p>Puedes borrar esta página cuando quieras.</p>`,
+    markdown: `# Bienvenido a Meld 👋
+
+Tu organizador personal. Todo se guarda localmente; si quieres, puedes sincronizar directamente con tus otros dispositivos desde Ajustes.
+
+## Primeros pasos
+- Escribe **/** en una página para insertar títulos, listas, tablas, fórmulas…
+- Usa **[[** para enlazar a otra página.
+- Organiza todo en **Carpetas** y **Tags**.
+- Planifica en **Tareas** y **Calendario**.
+- Activa el **Diario** desde el menú si quieres escribir cada día.
+
+## Asistente IA
+Añade tu clave en **Ajustes** y pídele que cree tareas, páginas o eventos por ti. Con la llave inglesa eliges a qué secciones puede acceder.
+
+Puedes borrar esta página cuando quieras.`,
+  },
+};
+export const BUILTIN_TEMPLATES: Omit<Template, "html" | "markdown">[] = [
   {
     id: "builtin-meeting-1-1",
-    title: "Reunión 1:1",
-    description: "Objetivos, temas, notas y acuerdos de acción.",
+    title: t("1:1 meeting"),
+    description: t("Goals, topics, notes and action items."),
     icon: "🤝",
-    category: "Trabajo",
-    markdown:
-      "## Objetivos\n\n## Temas a tratar\n\n## Notas conjuntas\n\n## Acuerdos de acción\n- [ ] ",
-    html: '<h2>Objetivos</h2><p></p><h2>Temas a tratar</h2><ul><li><p></p></li></ul><h2>Notas conjuntas</h2><p></p><h2>Acuerdos de acción</h2><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span></span></label><div><p></p></div></li></ul>',
+    category: t("Work"),
     isBuiltin: true,
     createdAt: 0,
   },
   {
     id: "builtin-gratitude-journal",
-    title: "Diario de gratitud y reflexión",
-    description: "Agradecimientos, el mejor momento y un aprendizaje.",
+    title: t("Gratitude and reflection journal"),
+    description: t("Gratitude, the best moment and a lesson learned."),
     icon: "🌱",
     category: "Personal",
-    markdown:
-      "## 3 cosas que agradezco\n1. \n2. \n3. \n\n## Mi mejor momento del día\n\n## Qué aprendí",
-    html: "<h2>3 cosas que agradezco</h2><ol><li><p></p></li><li><p></p></li><li><p></p></li></ol><h2>Mi mejor momento del día</h2><p></p><h2>Qué aprendí</h2><p></p>",
     isBuiltin: true,
     createdAt: 0,
   },
   {
     id: "builtin-weekly-planning",
-    title: "Planificación semanal",
-    description: "Prioridades, plan por días y seguimiento.",
+    title: t("Weekly planning"),
+    description: t("Priorities, day-by-day plan and follow-up."),
     icon: "🗓️",
-    category: "Organización",
-    markdown:
-      "## Prioridades de la semana\n- [ ] \n- [ ] \n- [ ] \n\n## Plan por días\n### Lunes\n\n### Martes\n\n### Miércoles\n\n### Jueves\n\n### Viernes\n\n## Notas de seguimiento",
-    html: '<h2>Prioridades de la semana</h2><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span></span></label><div><p></p></div></li><li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span></span></label><div><p></p></div></li><li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span></span></label><div><p></p></div></li></ul><h2>Plan por días</h2><h3>Lunes</h3><p></p><h3>Martes</h3><p></p><h3>Miércoles</h3><p></p><h3>Jueves</h3><p></p><h3>Viernes</h3><p></p><h2>Notas de seguimiento</h2><p></p>',
+    category: t("Organization"),
     isBuiltin: true,
     createdAt: 0,
   },
   {
     id: "builtin-recipe",
-    title: "Receta de cocina",
-    description: "Tiempo, porciones, ingredientes y preparación.",
+    title: t("Cooking recipe"),
+    description: t("Time, servings, ingredients and preparation."),
     icon: "🍲",
     category: "Personal",
-    markdown:
-      "## Tiempo y porciones\n- Tiempo: \n- Porciones: \n\n## Ingredientes\n- [ ] \n\n## Preparación\n1. ",
-    html: '<h2>Tiempo y porciones</h2><ul><li><p>Tiempo: </p></li><li><p>Porciones: </p></li></ul><h2>Ingredientes</h2><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span></span></label><div><p></p></div></li></ul><h2>Preparación</h2><ol><li><p></p></li></ol>',
     isBuiltin: true,
     createdAt: 0,
   },
   {
     id: "builtin-brainstorm",
-    title: "Lluvia de ideas",
-    description: "Pregunta detonante, ideas, votación y próximos pasos.",
+    title: t("Brainstorming"),
+    description: t("Trigger question, ideas, voting and next steps."),
     icon: "💡",
-    category: "Trabajo",
-    markdown:
-      "## Pregunta detonante\n\n## Ideas locas\n- \n\n## Votación\n\n## Próximos pasos\n- [ ] ",
-    html: '<h2>Pregunta detonante</h2><p></p><h2>Ideas locas</h2><ul><li><p></p></li></ul><h2>Votación</h2><p></p><h2>Próximos pasos</h2><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span></span></label><div><p></p></div></li></ul>',
+    category: t("Work"),
     isBuiltin: true,
     createdAt: 0,
   },
 ];
-
 export class MeldDB extends Dexie {
-  pages!: EntityTable<Page, "id">;
-  tasks!: EntityTable<Task, "id">;
-  events!: EntityTable<CalendarEvent, "id">;
-  folders!: EntityTable<Folder, "id">;
-  tags!: EntityTable<Tag, "id">;
-  journal!: EntityTable<JournalEntry, "id">;
-  attachments!: EntityTable<Attachment, "id">;
-  chats!: EntityTable<StoredChat, "id">;
-  templates!: EntityTable<Template, "id">;
-
+  declare pages: EntityTable<Page, "id">;
+  declare tasks: EntityTable<Task, "id">;
+  declare links: EntityTable<SavedLink, "id">;
+  declare events: EntityTable<CalendarEvent, "id">;
+  declare folders: EntityTable<Folder, "id">;
+  declare tags: EntityTable<Tag, "id">;
+  declare journal: EntityTable<JournalEntry, "id">;
+  declare attachments: EntityTable<Attachment, "id">;
+  declare chats: EntityTable<StoredChat, "id">;
+  declare templates: EntityTable<Template, "id">;
+  declare syncTombstones: EntityTable<SyncTombstone, "id">;
+  declare habits: EntityTable<Habit, "id">;
+  declare habitLogs: EntityTable<HabitLog, "id">;
+  declare schedules: EntityTable<Schedule, "id">;
   constructor() {
     super("meld");
     this.version(1).stores({
@@ -215,23 +283,17 @@ export class MeldDB extends Dexie {
       attachments: "id",
       chats: "id, updatedAt",
     });
-    this.version(3)
-      .stores({
-        pages: "id, title, folderId, *tagIds, pinned, updatedAt",
-        tasks: "id, status, due, priority, folderId, *tagIds, order, updatedAt",
-        events: "id, start, end, *tagIds, updatedAt",
-        folders: "id, parentId, name",
-        tags: "id, &name",
-        journal: "id, updatedAt",
-        attachments: "id",
-        chats: "id, updatedAt",
-        templates: "id, title, category, isBuiltin, createdAt",
-      })
-      .upgrade((tx) =>
-        tx
-          .table("templates")
-          .bulkPut(BUILTIN_TEMPLATES.map((template) => ({ ...template, createdAt: Date.now() }))),
-      );
+    this.version(3).stores({
+      pages: "id, title, folderId, *tagIds, pinned, updatedAt",
+      tasks: "id, status, due, priority, folderId, *tagIds, order, updatedAt",
+      events: "id, start, end, *tagIds, updatedAt",
+      folders: "id, parentId, name",
+      tags: "id, &name",
+      journal: "id, updatedAt",
+      attachments: "id",
+      chats: "id, updatedAt",
+      templates: "id, title, category, isBuiltin, createdAt",
+    });
     this.version(4).stores({
       pages: "id, title, folderId, *tagIds, pinned, updatedAt, deletedAt",
       tasks: "id, status, due, priority, folderId, *tagIds, order, updatedAt, deletedAt",
@@ -243,48 +305,108 @@ export class MeldDB extends Dexie {
       chats: "id, updatedAt",
       templates: "id, title, category, isBuiltin, createdAt",
     });
-    // Solo se ejecuta la primera vez que se crea la base de datos (usuarios nuevos).
+    this.version(5).stores({
+      pages: "id, title, folderId, *tagIds, pinned, updatedAt, deletedAt",
+      tasks: "id, status, due, priority, folderId, *tagIds, order, updatedAt, deletedAt",
+      events: "id, start, end, *tagIds, updatedAt",
+      folders: "id, parentId, name",
+      tags: "id, &name",
+      journal: "id, updatedAt",
+      attachments: "id",
+      chats: "id, updatedAt",
+      templates: "id, title, category, isBuiltin, createdAt",
+      syncTombstones: "id, table, recordId, deletedAt",
+    });
+    this.version(6).stores({
+      pages: "id, title, folderId, *tagIds, pinned, updatedAt, deletedAt",
+      tasks: "id, status, due, priority, folderId, *tagIds, order, updatedAt, deletedAt",
+      links: "++id, action, timeframe, folderId, *tagIds, done, createdAt",
+      events: "id, start, end, *tagIds, updatedAt",
+      folders: "id, parentId, name",
+      tags: "id, &name",
+      journal: "id, updatedAt",
+      attachments: "id",
+      chats: "id, updatedAt",
+      templates: "id, title, category, isBuiltin, createdAt",
+      syncTombstones: "id, table, recordId, deletedAt",
+    });
+    this.version(7).stores({
+      pages: "id, title, folderId, *tagIds, pinned, updatedAt, deletedAt",
+      tasks: "id, status, due, priority, folderId, *tagIds, order, updatedAt, deletedAt",
+      links: "++id, action, timeframe, folderId, *tagIds, done, createdAt",
+      events: "id, start, end, *tagIds, updatedAt",
+      folders: "id, parentId, name",
+      tags: "id, &name",
+      journal: "id, updatedAt",
+      attachments: "id",
+      chats: "id, updatedAt",
+      templates: "id, title, category, isBuiltin, createdAt",
+      syncTombstones: "id, table, recordId, deletedAt",
+      habits: "id, archived, createdAt",
+      habitLogs: "id, habitId, date, [habitId+date]",
+    });
+    this.version(8).stores({
+      pages: "id, title, folderId, *tagIds, pinned, updatedAt, deletedAt",
+      tasks: "id, status, due, priority, folderId, *tagIds, order, updatedAt, deletedAt",
+      links: "++id, action, timeframe, folderId, *tagIds, done, createdAt",
+      events: "id, start, end, *tagIds, updatedAt",
+      folders: "id, parentId, name",
+      tags: "id, &name",
+      journal: "id, updatedAt",
+      attachments: "id",
+      chats: "id, updatedAt",
+      templates: "id, title, category, isBuiltin, createdAt",
+      syncTombstones: "id, table, recordId, deletedAt",
+      habits: "id, archived, createdAt, updatedAt",
+      habitLogs: "id, habitId, date, [habitId+date], updatedAt",
+    });
+    this.version(9).stores({
+      pages: "id, title, folderId, *tagIds, pinned, updatedAt, deletedAt",
+      tasks: "id, status, due, priority, folderId, *tagIds, order, updatedAt, deletedAt",
+      links: "++id, action, timeframe, folderId, *tagIds, done, createdAt",
+      events: "id, start, end, *tagIds, updatedAt",
+      folders: "id, parentId, name",
+      tags: "id, &name",
+      journal: "id, updatedAt",
+      attachments: "id",
+      chats: "id, updatedAt",
+      templates: "id, title, category, isBuiltin, createdAt",
+      syncTombstones: "id, table, recordId, deletedAt",
+      habits: "id, archived, createdAt, updatedAt",
+      habitLogs: "id, habitId, date, [habitId+date], updatedAt",
+      schedules: "id, title, updatedAt",
+    });
     this.on("populate", (tx) => {
       const now = Date.now();
-      const md = `# Bienvenido a Meld 👋
-
-Tu organizador personal. Todo se guarda localmente; si quieres, puedes sincronizar directamente con tus otros dispositivos desde Ajustes.
-
-## Primeros pasos
-- Escribe **/** en una página para insertar títulos, listas, tablas, fórmulas…
-- Usa **[[** para enlazar a otra página.
-- Organiza todo en **Carpetas** y **Tags**.
-- Planifica en **Tareas** y **Calendario**.
-- Activa el **Diario** desde el menú si quieres escribir cada día.
-
-## Asistente IA
-Añade tu clave en **Ajustes** y pídele que cree tareas, páginas o eventos por ti. Con la llave inglesa eliges a qué secciones puede acceder.
-
-Puedes borrar esta página cuando quieras.`;
-      const html = `<h1>Bienvenido a Meld 👋</h1><p>Tu organizador personal. Todo se guarda localmente; si quieres, puedes sincronizar directamente con tus otros dispositivos desde Ajustes.</p><h2>Primeros pasos</h2><ul><li><p>Escribe <strong>/</strong> en una página para insertar títulos, listas, tablas, fórmulas…</p></li><li><p>Usa <strong>[[</strong> para enlazar a otra página.</p></li><li><p>Organiza todo en <strong>Carpetas</strong> y <strong>Tags</strong>.</p></li><li><p>Planifica en <strong>Tareas</strong> y <strong>Calendario</strong>.</p></li><li><p>Activa el <strong>Diario</strong> desde el menú si quieres escribir cada día.</p></li></ul><h2>Asistente IA</h2><p>Añade tu clave en <strong>Ajustes</strong> y pídele que cree tareas, páginas o eventos por ti. Con la llave inglesa eliges a qué secciones puede acceder.</p><p>Puedes borrar esta página cuando quieras.</p>`;
-      void tx
-        .table("pages")
-        .add(newPage({ title: "Bienvenido a Meld", icon: "👋", html, markdown: md, pinned: 1 }));
-      void tx
-        .table("tasks")
-        .bulkAdd([
-          newTask({ title: "Explora Meld", priority: 2, due: now, order: now }),
-          newTask({ title: "Configura tu asistente IA en Ajustes", priority: 3, order: now + 1 }),
-        ]);
-      void tx
-        .table("templates")
-        .bulkAdd(BUILTIN_TEMPLATES.map((template) => ({ ...template, createdAt: now })));
+      tx.table("pages").add(
+        newPage({
+          title: t("Welcome to Meld"),
+          icon: "👋",
+          ...WELCOME_PAGE[language],
+          pinned: 1,
+        }),
+      );
+      tx.table("tasks").bulkAdd([
+        newTask({
+          title: t("Explore Meld"),
+          priority: 2,
+          due: now,
+          order: now,
+        }),
+        newTask({
+          title: t("Set up your AI assistant in Settings"),
+          priority: 3,
+          order: now + 1,
+        }),
+      ]);
     });
   }
 }
-
 export const db = new MeldDB();
-
 export const uid = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2) + Date.now().toString(36);
-
 export function newPage(partial: Partial<Page> = {}): Page {
   const now = Date.now();
   return {
@@ -297,12 +419,13 @@ export function newPage(partial: Partial<Page> = {}): Page {
     folderId: null,
     tagIds: [],
     pinned: 0,
+    reminderAt: null,
+    reminderMessage: null,
     createdAt: now,
     updatedAt: now,
     ...partial,
   };
 }
-
 export function newTask(partial: Partial<Task> = {}): Task {
   const now = Date.now();
   return {
@@ -325,7 +448,49 @@ export function newTask(partial: Partial<Task> = {}): Task {
     ...partial,
   };
 }
-
+export const GEM_COLORS = [
+  {
+    name: t("Emerald"),
+    value: "#10b981",
+  },
+  {
+    name: "Coral",
+    value: "#ff7058",
+  },
+  {
+    name: t("Cyan"),
+    value: "#06b6d4",
+  },
+  {
+    name: t("Amber Gold"),
+    value: "#f59e0b",
+  },
+  {
+    name: t("Purple"),
+    value: "#d946ef",
+  },
+  {
+    name: t("Cobalt"),
+    value: "#3b82f6",
+  },
+  {
+    name: t("Pink"),
+    value: "#ec4899",
+  },
+  {
+    name: t("Lime"),
+    value: "#84cc16",
+  },
+  {
+    name: t("Orange"),
+    value: "#f97316",
+  },
+  {
+    name: t("Frosted White"),
+    value: "#f1f5f9",
+  },
+];
+export const GEM_COLOR_VALUES = GEM_COLORS.map(({ value }) => value);
 export const TAG_COLORS = [
   "oklch(0.72 0.15 40)",
   "oklch(0.78 0.14 75)",
@@ -334,8 +499,8 @@ export const TAG_COLORS = [
   "oklch(0.68 0.15 300)",
   "oklch(0.7 0.16 350)",
   "oklch(0.65 0.02 150)",
+  ...GEM_COLOR_VALUES,
 ];
-
 export async function ensureTag(name: string): Promise<Tag> {
   const clean = name.trim().replace(/^#/, "");
   const existing = await db.tags.where("name").equalsIgnoreCase(clean).first();

@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
-import { Check, FolderOpen, Plus } from "lucide-react";
+import { t } from "@/lib/i18n";
 import { GlassSheet } from "@/components/glass/Glass";
 import { db, uid, type Id } from "@/lib/db";
 import { flattenTree } from "@/lib/folders";
 import { cn } from "@/lib/utils";
+import { useLiveQuery } from "dexie-react-hooks";
+import { Check, FolderOpen, Plus } from "lucide-react";
+import { useState } from "react";
 
 /** Bottom sheet listing the folder tree (indented). `disabled` folders can't be picked. */
 export function FolderTreeSheet({
@@ -12,9 +13,9 @@ export function FolderTreeSheet({
   onClose,
   value,
   onPick,
-  title = "Mover a…",
+  title = t("Move to…"),
   disabled,
-  rootLabel = "Sin carpeta",
+  rootLabel = t("No folder"),
 }: {
   open: boolean;
   onClose: () => void;
@@ -27,14 +28,18 @@ export function FolderTreeSheet({
   const folders = useLiveQuery(() => db.folders.toArray(), []) ?? [];
   const [name, setName] = useState("");
   const rows = flattenTree(folders);
-
   return (
     <GlassSheet open={open} onClose={onClose} title={title}>
       <div className="flex max-h-[50vh] flex-col overflow-y-auto">
         {[
-          { id: null as Id | null, name: rootLabel, icon: "🗂️", depth: 0 },
+          {
+            id: null,
+            name: rootLabel,
+            icon: "🗂️",
+            depth: 0,
+          },
           ...rows.map((r) => ({
-            id: r.folder.id as Id | null,
+            id: r.folder.id,
             name: r.folder.name,
             icon: r.folder.icon,
             depth: r.depth,
@@ -50,7 +55,9 @@ export function FolderTreeSheet({
                 onPick(f.id);
                 onClose();
               }}
-              style={{ paddingLeft: 12 + f.depth * 18 }}
+              style={{
+                paddingLeft: 12 + f.depth * 18,
+              }}
               className={cn(
                 "flex items-center gap-3 rounded-2xl py-2.5 pr-3 text-left",
                 value === f.id ? "bg-accent" : "hover:bg-muted",
@@ -88,13 +95,13 @@ export function FolderTreeSheet({
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Nueva carpeta…"
+          placeholder={t("New folder…")}
           className="h-11 flex-1 rounded-2xl bg-muted px-3 text-sm outline-none"
         />
         <button
           type="submit"
           className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground"
-          aria-label="Crear carpeta"
+          aria-label={t("Create folder")}
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -102,7 +109,6 @@ export function FolderTreeSheet({
     </GlassSheet>
   );
 }
-
 export function FolderPicker({
   value,
   onChange,
@@ -113,7 +119,6 @@ export function FolderPicker({
   const folders = useLiveQuery(() => db.folders.toArray(), []) ?? [];
   const [open, setOpen] = useState(false);
   const current = folders.find((f) => f.id === value);
-
   return (
     <>
       <button
@@ -126,7 +131,7 @@ export function FolderPicker({
         ) : (
           <FolderOpen className="h-3.5 w-3.5 text-muted-foreground" />
         )}
-        {current?.name ?? "Sin carpeta"}
+        {current?.name ?? t("No folder")}
       </button>
       <FolderTreeSheet open={open} onClose={() => setOpen(false)} value={value} onPick={onChange} />
     </>

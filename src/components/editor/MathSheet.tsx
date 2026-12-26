@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
-import katex from "katex";
+import { t } from "@/lib/i18n";
 import { GlassSheet } from "@/components/glass/Glass";
-
+import katex from "katex";
+import { useEffect, useMemo, useState } from "react";
 export interface MathTarget {
   kind: "inline" | "block";
   latex: string;
   pos: number | null; // null = insert
 }
-
 export function MathSheet({
   target,
   onClose,
@@ -23,15 +22,26 @@ export function MathSheet({
   useEffect(() => setLatex(target?.latex ?? ""), [target]);
   const html = useMemo(() => {
     try {
-      return katex.renderToString(latex || "\\;", { throwOnError: false, displayMode: target?.kind === "block" });
+      return katex.renderToString(latex || "\\;", {
+        throwOnError: false,
+        displayMode: target?.kind === "block",
+      });
     } catch {
       return "";
     }
   }, [latex, target?.kind]);
-
   return (
-    <GlassSheet open={!!target} onClose={onClose} title={target?.kind === "block" ? "Fórmula en bloque" : "Fórmula"}>
-      <div className="mb-3 grid min-h-16 place-items-center overflow-x-auto rounded-2xl bg-muted px-3 py-4" dangerouslySetInnerHTML={{ __html: html }} />
+    <GlassSheet
+      open={!!target}
+      onClose={onClose}
+      title={target?.kind === "block" ? t("Block formula") : t("Formula")}
+    >
+      <div
+        className="mb-3 grid min-h-16 place-items-center overflow-x-auto rounded-2xl bg-muted px-3 py-4"
+        dangerouslySetInnerHTML={{
+          __html: html,
+        }}
+      />
       <textarea
         autoFocus
         value={latex}
@@ -43,12 +53,20 @@ export function MathSheet({
       />
       <div className="mt-3 flex gap-2">
         {target?.pos != null && (
-          <button type="button" onClick={onDelete} className="h-11 rounded-2xl bg-destructive/10 px-4 text-sm font-medium text-destructive">
-            Eliminar
+          <button
+            type="button"
+            onClick={onDelete}
+            className="h-11 rounded-2xl bg-destructive/10 px-4 text-sm font-medium text-destructive"
+          >
+            {t("Delete")}
           </button>
         )}
-        <button type="button" onClick={onClose} className="h-11 flex-1 rounded-2xl bg-muted text-sm font-medium">
-          Cancelar
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-11 flex-1 rounded-2xl bg-muted text-sm font-medium"
+        >
+          {t("Cancel")}
         </button>
         <button
           type="button"
@@ -56,7 +74,7 @@ export function MathSheet({
           onClick={() => onSave(latex.trim())}
           className="h-11 flex-1 rounded-2xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40"
         >
-          Guardar
+          {t("Save")}
         </button>
       </div>
     </GlassSheet>

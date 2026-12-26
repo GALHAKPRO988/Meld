@@ -1,8 +1,8 @@
 {
   "name": "Meld",
   "short_name": "Meld",
-  "description": "Organización personal con IA: páginas, tareas, calendario y diario, todo en tu dispositivo.",
-  "lang": "es",
+  "description": "Personal organization with AI: pages, tasks, calendar and journal, all on your device.",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

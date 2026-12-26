@@ -45,7 +45,7 @@ describe("task completion feedback", () => {
     await toggleTask(last);
     expect(haptic).toHaveBeenCalledTimes(2);
     expect(fireConfetti).toHaveBeenCalledOnce();
-    expect(toast).toHaveBeenCalledWith("¡Todas las tareas de hoy completadas! 🎉", {
+    expect(toast).toHaveBeenCalledWith("All of today's tasks completed! 🎉", {
       duration: 3500,
     });
   });

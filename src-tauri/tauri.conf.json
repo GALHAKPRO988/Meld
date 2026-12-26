@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Meld",
+  "mainBinaryName": "Meld",
+  "version": "../package.json",
+  "identifier": "net.seacraft2.meld",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["../build/icon.ico"],
+    "publisher": "Seacraft2",
+    "copyright": "GPL",
+    "windows": {
+      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "../build/icon.ico",
+        "languages": ["English", "Spanish"],
+        "installerHooks": "./windows/hooks.nsh"
+      }
+    }
+  }
+}

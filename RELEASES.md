@@ -1,12 +1,31 @@
-# Generar releases
+# Publishing a release
 
-- Crear el instalador de Windows: `npm run dist:win`
-- Empaquetar la aplicación sin crear instalador: `npm run pack:win` (genera `release/win-unpacked/`; se puede comprimir esa carpeta como ZIP portable).
-- Crear el APK de Android: `npm run build:android`, `npx cap sync android` y, desde `android/`, `.\gradlew.bat assembleDebug` en Windows. El APK debug se genera en `android/app/build/outputs/apk/debug/app-debug.apk`.
-- Publicar la release de Windows en GitHub: configura `GH_TOKEN` con permiso para publicar en `GALHAKPRO988/Meld` y ejecuta `npm run release:win`. La app consulta el JSON de la última release de GitHub, selecciona `Meld-Setup_v<version>.exe` y verifica su SHA-256 antes de instalarlo; no necesita `latest.yml`.
+1. Set `version` in `package.json`. The Windows app, the installer and the APK read it from there.
+2. Update the notes in `public/changelog/latest.md`.
+3. Build the files into `release/`:
 
-Los archivos generados se guardan en `release/`. Antes de publicar, incrementa `version` en `package.json` y crea una release/tag con la misma versión (por ejemplo, `v1.0.1`). La versión mostrada por Meld se lee del `package.json`.
+   ```powershell
+   npm run build:windows
+   npm run build:android
+   ```
 
-En Windows, las instalaciones que aún usan el actualizador anterior deben instalar manualmente una versión con este flujo nuevo. Después, la aplicación descarga e instala el instalador de la release más reciente cuando el usuario pulsa «Descargar e instalar» y se reinicia. En navegador se descarga el `.exe` para que el usuario lo ejecute.
+   The APK needs `JAVA_HOME` to point to a JDK 21. Newer versions do not work with this Gradle.
 
-En Android se descarga el APK correcto, pero Android siempre requiere que el usuario confirme la instalación. iOS no admite instalar IPA desde GitHub: para actualizar Meld allí hace falta distribuir la aplicación por App Store o TestFlight y enlazar esa ficha.
+4. Create a GitHub release with the tag `v<version>` and upload these files without renaming them:
+
+   | File                           | Use                                                             |
+   | ------------------------------ | --------------------------------------------------------------- |
+   | `Meld-Setup_v<version>.exe`    | Installer. The updater of the app downloads this one.           |
+   | `Meld-Portable_v<version>.zip` | Portable app.                                                   |
+   | `Meld-Android_v<version>.apk`  | Android app.                                                    |
+   | `latest.yml`                   | Only for old Electron versions that still use electron-updater. |
+
+5. Paste the notes in the release. The app shows them as the changelog.
+
+## How the updater works
+
+The app reads the latest public release of `GALHAKPRO988/Meld`. If its version is higher, the app downloads `Meld-Setup_v<version>.exe`, compares its SHA-256 with the digest that GitHub publishes, runs the installer silently and opens again. Drafts and pre-releases are ignored.
+
+On Android the app downloads the APK and the user confirms the installation. The APK is signed with the debug key of the computer that builds it (`~/.android/debug.keystore`). Keep a copy of that file: an APK signed with another key cannot update an installed app.
+
+iOS cannot install files from GitHub. It needs the App Store or TestFlight.

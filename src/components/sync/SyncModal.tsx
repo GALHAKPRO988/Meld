@@ -1,166 +1,276 @@
-import { Peer, type DataConnection } from "peerjs";
-import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useRef, useState } from "react";
-import { Copy, Radio, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { locale, t } from "@/lib/i18n";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { useSettings, type LinkedDevice } from "@/lib/settings";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { createPeer, extractPeerIdFromQr } from "@/lib/peer";
+import { useSettings } from "@/lib/settings";
+import {
+  isDeviceInfo,
+  peerOptions,
   createMergedSnapshot,
   createSyncSnapshot,
   replaceDatabase,
   sendSyncPacket,
   SyncPacketAssembler,
   type SyncDeviceInfo,
-  type SyncPacket,
-  type SyncStrategy,
 } from "@/lib/sync-p2p";
-
+import {
+  applySyncChange,
+  continuousSyncService,
+  installSyncHooks,
+  serializeSyncChange,
+} from "@/lib/sync-service";
+import {
+  Camera,
+  CameraOff,
+  Copy,
+  LoaderCircle,
+  Radio,
+  ShieldCheck,
+  Smartphone,
+  Trash2,
+} from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 type Role = "host" | "join";
-
-const peerOptions = {
-  config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] },
-  debug: 0 as const,
-};
-
-function isDeviceInfo(value: unknown): value is SyncDeviceInfo {
-  return Boolean(
-    value &&
-    typeof value === "object" &&
-    typeof (value as SyncDeviceInfo).id === "string" &&
-    (value as SyncDeviceInfo).id.length > 0 &&
-    (value as SyncDeviceInfo).id.length <= 128 &&
-    typeof (value as SyncDeviceInfo).name === "string" &&
-    (value as SyncDeviceInfo).name.trim().length > 0 &&
-    (value as SyncDeviceInfo).name.length <= 40 &&
-    typeof (value as SyncDeviceInfo).peerId === "string" &&
-    /^[\w-]{4,80}$/.test((value as SyncDeviceInfo).peerId),
-  );
-}
-
 export function SyncModal() {
   const settings = useSettings();
   const [open, setOpen] = useState(false);
-  const [role, setRole] = useState<Role>("host");
-  const [strategy, setStrategy] = useState<SyncStrategy>("merge");
+  const [role, setRole] = useState("host");
+  const [strategy, setStrategy] = useState("merge");
   const [joinCode, setJoinCode] = useState("");
   const [hostCode, setHostCode] = useState("");
   const [working, setWorking] = useState(false);
   const [connected, setConnected] = useState(false);
-  const peerRef = useRef<Peer | null>(null);
-  const connections = useRef<Set<DataConnection>>(new Set());
+  const [scanning, setScanning] = useState(false);
+  const [scannerError, setScannerError] = useState("");
+  const videoRef = useRef<any>(null);
+  const peerRef = useRef<any>(null);
+  const connections = useRef(new Set());
   const assembler = useRef(new SyncPacketAssembler());
-
-  const localDevice: SyncDeviceInfo = {
+  const localDevice = {
     id: settings.deviceId,
     name: settings.deviceName,
     peerId: settings.peerId,
   };
-
+  useEffect(() => {
+    if (open) continuousSyncService.pause();
+    else continuousSyncService.resume();
+  }, [open]);
+  useEffect(() => {
+    installSyncHooks();
+    const onLocalChange = (event) => {
+      const change = event.detail;
+      if (!change || change.type !== "change") return;
+      serializeSyncChange(change)
+        .then(async (packet) => {
+          for (const connection of connections.current)
+            // @ts-expect-error types lost in the 1.5.0 recovery
+            if (connection.open) await sendSyncPacket(connection, packet);
+        })
+        .catch((error) =>
+          toast.error(error instanceof Error ? error.message : t("Could not sync the change")),
+        );
+    };
+    window.addEventListener("meld:local-sync-change", onLocalChange);
+    return () => {
+      window.removeEventListener("meld:local-sync-change", onLocalChange);
+      continuousSyncService.resume();
+    };
+  }, []);
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("meld-peer");
     if (code) {
       setRole("join");
-      setJoinCode(code);
+      setJoinCode(extractPeerIdFromQr(code) ?? code);
       setOpen(true);
     }
   }, []);
-
-  const remember = (device: SyncDeviceInfo) => {
+  useEffect(() => {
+    if (!open || !scanning || role !== "join") return;
+    let active = true;
+    let stream: any = null;
+    let timeout: any = null;
+    const video = videoRef.current;
+    // @ts-expect-error types lost in the 1.5.0 recovery
+    const Detector = window.BarcodeDetector;
+    const stopWithError = (message) => {
+      if (!active) return;
+      setScannerError(message);
+      setScanning(false);
+    };
+    if (!Detector)
+      stopWithError(t("QR scanning is not available in this browser. Enter the code manually."));
+    else if (!navigator.mediaDevices?.getUserMedia)
+      stopWithError(t("This device does not let Meld use the camera."));
+    else if (!video) stopWithError(t("Could not start the camera preview."));
+    else
+      (async () => {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+              facingMode: {
+                ideal: "environment",
+              },
+            },
+          });
+          if (!active) {
+            stream.getTracks().forEach((track) => track.stop());
+            return;
+          }
+          video.srcObject = stream;
+          await video.play();
+          const detector = new Detector({
+            formats: ["qr_code"],
+          });
+          const detect = async () => {
+            if (!active) return;
+            try {
+              const results = await detector.detect(video);
+              for (const result of results) {
+                const peerId = extractPeerIdFromQr(result.rawValue);
+                if (!peerId) continue;
+                setJoinCode(peerId);
+                setScannerError("");
+                setScanning(false);
+                toast.success(t("QR code read"));
+                return;
+              }
+            } catch {
+              stopWithError(
+                t("Could not read the QR code. Make sure it is in focus and try again."),
+              );
+              return;
+            }
+            if (active) timeout = setTimeout(() => void detect(), 180);
+          };
+          detect();
+        } catch (error) {
+          const message =
+            error instanceof DOMException && error.name === "NotAllowedError"
+              ? t("Allow camera access to scan the QR code.")
+              : t("Could not open the camera. Make sure it is available and try again.");
+          stopWithError(message);
+        }
+      })();
+    return () => {
+      active = false;
+      if (timeout) clearTimeout(timeout);
+      stream?.getTracks().forEach((track) => track.stop());
+      if (video) video.srcObject = null;
+    };
+  }, [open, role, scanning]);
+  const remember = (device) => {
     if (device.id === settings.deviceId) return;
-    const record: LinkedDevice = { ...device, lastSyncedAt: Date.now() };
+    const record = {
+      ...device,
+      lastSyncedAt: Date.now(),
+    };
     settings.saveLinkedDevice(record);
   };
-
-  const handlePacket = async (
-    connection: DataConnection,
-    packet: Exclude<SyncPacket, { type: "chunk" }>,
-    packetRole: Role,
-  ) => {
+  const handlePacket = async (connection, packet, packetRole) => {
+    if (packet.type === "change") {
+      await applySyncChange(packet);
+      return;
+    }
     if (packet.type === "hello" && packetRole === "host") {
-      if (!isDeviceInfo(packet.device)) throw new Error("No se reconoce el dispositivo emisor.");
+      if (!isDeviceInfo(packet.device)) throw new Error(t("The sending device is not recognized."));
       const remote = packet.device;
       remember(remote);
       const selectedStrategy = packet.strategy;
       if (!["copy", "overwrite", "merge"].includes(selectedStrategy))
-        throw new Error("La estrategia de sincronización no es válida.");
+        throw new Error(t("The sync strategy is not valid."));
       if (selectedStrategy === "overwrite") {
-        if (!packet.snapshot) throw new Error("El dispositivo no envió su copia local.");
+        if (!packet.snapshot) throw new Error(t("The device did not send its local copy."));
         await replaceDatabase(packet.snapshot);
-        await sendSyncPacket(connection, { type: "done", device: localDevice });
-        toast.success(`Datos actualizados desde ${remote.name}`);
+        await sendSyncPacket(connection, {
+          type: "done",
+          device: localDevice,
+        });
+        toast.success(t("Data updated from {0}", remote.name));
         return;
       }
       const snapshot =
         selectedStrategy === "merge"
-          ? await createMergedSnapshot(
-              packet.snapshot as Awaited<ReturnType<typeof createSyncSnapshot>>,
-            )
+          ? await createMergedSnapshot(packet.snapshot)
           : await createSyncSnapshot();
       if (selectedStrategy === "merge") await replaceDatabase(snapshot);
-      await sendSyncPacket(connection, { type: "sync", device: localDevice, snapshot });
+      await sendSyncPacket(connection, {
+        type: "sync",
+        device: localDevice,
+        snapshot,
+      });
       return;
     }
-
     if (packet.type === "sync" && packetRole === "join") {
-      if (!isDeviceInfo(packet.device)) throw new Error("No se reconoce el dispositivo vinculado.");
-      const snapshot = packet.snapshot as Awaited<ReturnType<typeof createSyncSnapshot>>;
+      if (!isDeviceInfo(packet.device)) throw new Error(t("The linked device is not recognized."));
+      const snapshot = packet.snapshot;
       await replaceDatabase(snapshot);
       remember(packet.device);
-      await sendSyncPacket(connection, { type: "done", device: localDevice });
+      await sendSyncPacket(connection, {
+        type: "done",
+        device: localDevice,
+      });
       setConnected(true);
       setWorking(false);
-      toast.success(strategy === "copy" ? "Copia recibida" : "Dispositivos sincronizados");
+      toast.success(strategy === "copy" ? t("Copy received") : t("Devices synced"));
       return;
     }
-
     if (packet.type === "done") {
-      if (!isDeviceInfo(packet.device)) throw new Error("No se reconoce el dispositivo vinculado.");
+      if (!isDeviceInfo(packet.device)) throw new Error(t("The linked device is not recognized."));
       remember(packet.device);
       setConnected(true);
       setWorking(false);
-      toast.success("Sincronización completada");
+      toast.success(t("Sync completed"));
       return;
     }
-    throw new Error("Se recibió una respuesta inesperada durante la sincronización.");
+    throw new Error(t("An unexpected response was received during sync."));
   };
-
-  const bindConnection = (connection: DataConnection, packetRole: Role) => {
+  const bindConnection = (connection, packetRole) => {
     connections.current.add(connection);
     connection.on("open", () => {
       setConnected(true);
       setWorking(false);
-      if (packetRole === "join") {
-        void (async () => {
+      if (packetRole === "join")
+        (async () => {
           const snapshot = strategy === "copy" ? undefined : await createSyncSnapshot();
           await sendSyncPacket(connection, {
             type: "hello",
+            // @ts-expect-error types lost in the 1.5.0 recovery
             strategy,
             device: localDevice,
-            ...(snapshot ? { snapshot } : {}),
+            ...(snapshot
+              ? {
+                  snapshot,
+                }
+              : {}),
           });
-        })().catch((error: unknown) =>
-          toast.error(
-            error instanceof Error ? error.message : "No se pudo iniciar la sincronización",
-          ),
+        })().catch((error) =>
+          toast.error(error instanceof Error ? error.message : t("Could not start the sync")),
         );
-      }
     });
     connection.on("data", (data) => {
       try {
         const packet = assembler.current.add(data);
         if (packet)
-          void handlePacket(connection, packet, packetRole).catch((error: unknown) => {
-            toast.error(error instanceof Error ? error.message : "No se pudo sincronizar");
+          handlePacket(connection, packet, packetRole).catch((error) => {
+            toast.error(error instanceof Error ? error.message : t("Could not sync"));
             setWorking(false);
           });
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Se recibió información no válida");
+        toast.error(error instanceof Error ? error.message : t("Invalid information was received"));
         setWorking(false);
       }
     });
     connection.on("error", (error) => {
-      toast.error(`Error de conexión P2P: ${error.message}`);
+      toast.error(t("P2P connection error: {0}", error.message));
       setWorking(false);
     });
     connection.on("close", () => {
@@ -168,54 +278,62 @@ export function SyncModal() {
       setConnected(false);
     });
   };
-
-  const startHost = () => {
+  const startHost = async () => {
     peerRef.current?.destroy();
     setHostCode("");
     setWorking(true);
     setConnected(false);
-    const peer = new Peer(settings.peerId, peerOptions);
-    peerRef.current = peer;
-    peer.on("open", (id) => {
-      setHostCode(id);
+    try {
+      const peer = await createPeer(settings.peerId, peerOptions);
+      peerRef.current = peer;
+      peer.on("open", (id) => {
+        setHostCode(id);
+        setWorking(false);
+        toast.success(t("P2P session ready to link"));
+      });
+      peer.on("connection", (connection) => bindConnection(connection, "host"));
+      peer.on("error", (error) => {
+        setWorking(false);
+        toast.error(
+          error.type === "unavailable-id"
+            ? t("This ID is already connected elsewhere. Close the other session and try again.")
+            : t("Could not start the connection: {0}", error.message),
+        );
+      });
+    } catch (error) {
       setWorking(false);
-      toast.success("Sesión P2P lista para vincular");
-    });
-    peer.on("connection", (connection) => bindConnection(connection, "host"));
-    peer.on("error", (error) => {
-      setWorking(false);
-      toast.error(
-        error.type === "unavailable-id"
-          ? "Este ID ya está conectado en otro lugar. Cierra la otra sesión e inténtalo de nuevo."
-          : `No se pudo iniciar la conexión: ${error.message}`,
-      );
-    });
+      toast.error(error instanceof Error ? error.message : t("Could not start the connection."));
+    }
   };
-
-  const startJoin = () => {
-    const code = joinCode
-      .trim()
-      .replace(/^.*[?&]meld-peer=/, "")
-      .replace(/\/$/, "");
-    if (!/^[\w-]{4,80}$/.test(code)) {
-      toast.error("Introduce un código de dispositivo válido.");
+  const startJoin = async () => {
+    const code = extractPeerIdFromQr(joinCode);
+    if (!code) {
+      toast.error(t("Enter a valid device code."));
       return;
     }
     setWorking(true);
     setConnected(false);
-    const peer = new Peer(peerOptions);
-    peerRef.current = peer;
-    peer.on("open", () => {
-      const connection = peer.connect(code, { reliable: true });
-      bindConnection(connection, "join");
-    });
-    peer.on("error", (error) => {
+    try {
+      const peer = await createPeer(peerOptions);
+      peerRef.current = peer;
+      peer.on("open", () => {
+        const connection = peer.connect(code, {
+          reliable: true,
+        });
+        bindConnection(connection, "join");
+      });
+      peer.on("error", (error) => {
+        setWorking(false);
+        toast.error(t("Could not connect: {0}", error.message));
+      });
+    } catch (error) {
       setWorking(false);
-      toast.error(`No se pudo conectar: ${error.message}`);
-    });
+      toast.error(error instanceof Error ? error.message : t("Could not connect."));
+    }
   };
-
   const close = () => {
+    setScanning(false);
+    // @ts-expect-error types lost in the 1.5.0 recovery
     for (const connection of connections.current) connection.close();
     connections.current.clear();
     peerRef.current?.destroy();
@@ -225,36 +343,44 @@ export function SyncModal() {
     setWorking(false);
     setOpen(false);
   };
-
   const copyLink = async () => {
     try {
-      const link = `${window.location.origin}/ajustes?meld-peer=${encodeURIComponent(hostCode)}`;
-      await navigator.clipboard.writeText(link);
-      toast.success("Enlace copiado");
+      await navigator.clipboard.writeText(hostCode);
+      toast.success(t("Sync ID copied"));
     } catch {
-      toast.error("No se pudo copiar el enlace");
+      toast.error(t("Could not copy the link"));
     }
   };
-
-  const connectLinkedDevice = (device: LinkedDevice) => {
+  const connectLinkedDevice = (device) => {
     setRole("join");
     setStrategy("merge");
     setJoinCode(device.peerId);
     setOpen(true);
     window.setTimeout(() => {
-      setWorking(true);
-      const peer = new Peer(peerOptions);
-      peerRef.current = peer;
-      peer.on("open", () =>
-        bindConnection(peer.connect(device.peerId, { reliable: true }), "join"),
-      );
-      peer.on("error", (error) => {
-        setWorking(false);
-        toast.error(`No se pudo conectar: ${error.message}`);
-      });
+      (async () => {
+        setWorking(true);
+        try {
+          const peer = await createPeer(peerOptions);
+          peerRef.current = peer;
+          peer.on("open", () =>
+            bindConnection(
+              peer.connect(device.peerId, {
+                reliable: true,
+              }),
+              "join",
+            ),
+          );
+          peer.on("error", (error) => {
+            setWorking(false);
+            toast.error(t("Could not connect: {0}", error.message));
+          });
+        } catch (error) {
+          setWorking(false);
+          toast.error(error instanceof Error ? error.message : t("Could not connect."));
+        }
+      })();
     }, 100);
   };
-
   return (
     <>
       <div className="p-3 sm:p-4">
@@ -265,23 +391,24 @@ export function SyncModal() {
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-semibold">Sincroniza tus dispositivos</h3>
+                <h3 className="font-semibold">{t("Sync your devices")}</h3>
                 <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-                  {settings.linkedDevices.length}{" "}
                   {settings.linkedDevices.length === 1
-                    ? "dispositivo vinculado"
-                    : "dispositivos vinculados"}
+                    ? t("1 linked device")
+                    : t("{0} linked devices", settings.linkedDevices.length)}
                 </span>
               </div>
               <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                Conecta este equipo con tu móvil o portátil y sincroniza cuando tú quieras.
-                Necesitarás conexión a internet para iniciar el vínculo.
+                {t(
+                  "Link your phone or laptop once. After that, changes sync automatically whenever the devices are connected; you can also force a manual sync.",
+                )}
               </p>
               <div className="mt-3 flex max-w-3xl items-start gap-2 rounded-2xl bg-primary/5 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <span>
-                  Tus datos no se guardan en servidores: tras conectar, se transfieren cifrados
-                  directamente entre tus dispositivos.
+                  {t(
+                    "Your data is not stored on servers: once connected, it is transferred encrypted directly between your devices.",
+                  )}
                 </span>
               </div>
             </div>
@@ -295,14 +422,14 @@ export function SyncModal() {
             className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             <Smartphone className="h-4 w-4" />
-            Abrir menú de sincronización
+            {t("Open sync menu")}
           </button>
         </div>
       </div>
       {settings.linkedDevices.length > 0 && (
         <div className="space-y-1 border-t border-border/60 px-2 pb-2 pt-1">
           <h3 className="px-3 pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Dispositivos vinculados
+            {t("Linked devices")}
           </h3>
           {settings.linkedDevices.map((device) => (
             <div
@@ -313,7 +440,8 @@ export function SyncModal() {
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{device.name}</div>
                 <div className="text-xs text-muted-foreground">
-                  Última sincronización: {new Date(device.lastSyncedAt).toLocaleString("es-ES")}
+                  {`${t("Last sync:")} `}
+                  {new Date(device.lastSyncedAt).toLocaleString(locale)}
                 </div>
               </div>
               <button
@@ -321,11 +449,11 @@ export function SyncModal() {
                 onClick={() => connectLinkedDevice(device)}
                 className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium"
               >
-                Sincronizar ahora
+                {t("Sync now")}
               </button>
               <button
                 type="button"
-                aria-label={`Desvincular ${device.name}`}
+                aria-label={t("Unlink {0}", device.name)}
                 onClick={() => settings.removeLinkedDevice(device.id)}
                 className="p-1 text-muted-foreground hover:text-destructive"
               >
@@ -337,14 +465,14 @@ export function SyncModal() {
       )}
       <Dialog open={open} onOpenChange={(value) => (value ? setOpen(true) : close())}>
         <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto rounded-3xl border-border/70 bg-background/90 backdrop-blur-2xl">
-          <DialogTitle className="pr-8 text-2xl">Sincronizar dispositivos</DialogTitle>
+          <DialogTitle className="pr-8 text-2xl">{t("Sync devices")}</DialogTitle>
           <DialogDescription>
-            Vinculación directa mediante una conexión WebRTC cifrada.
+            {t("Direct linking over an encrypted WebRTC connection.")}
           </DialogDescription>
           <div className="grid gap-6 py-2 md:grid-cols-[1fr_0.9fr]">
             <div className="space-y-4">
               <label className="block text-sm font-medium">
-                Nombre de este dispositivo
+                {t("Name of this device")}
                 <input
                   value={settings.deviceName}
                   maxLength={40}
@@ -354,9 +482,11 @@ export function SyncModal() {
               </label>
               <div className="space-y-3">
                 {[
-                  "Abre Meld en tus dos dispositivos y conéctalos a internet.",
-                  "En el dispositivo anfitrión, muestra el código QR; en el nuevo, escanéalo o copia el código.",
-                  "Elige si copiar, sobrescribir el emisor o fusionar los datos.",
+                  t("Open Meld on both devices and connect them to the internet."),
+                  t(
+                    "On the host device, show the QR code; on the new one, scan it or copy the code.",
+                  ),
+                  t("Choose whether to copy, overwrite the sender or merge the data."),
                 ].map((step, index) => (
                   <div key={step} className="flex items-start gap-3">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/15 text-sm font-bold text-primary">
@@ -369,17 +499,23 @@ export function SyncModal() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setRole("host")}
+                  onClick={() => {
+                    setRole("host");
+                    setScanning(false);
+                  }}
                   className={`h-10 flex-1 rounded-full text-sm font-medium ${role === "host" ? "bg-primary text-primary-foreground" : "bg-muted"}`}
                 >
-                  Anfitrión
+                  {t("Host")}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRole("join")}
+                  onClick={() => {
+                    setRole("join");
+                    setScanning(false);
+                  }}
                   className={`h-10 flex-1 rounded-full text-sm font-medium ${role === "join" ? "bg-primary text-primary-foreground" : "bg-muted"}`}
                 >
-                  Unirme
+                  {t("Join")}
                 </button>
               </div>
               {role === "host" ? (
@@ -390,33 +526,79 @@ export function SyncModal() {
                   className="h-10 w-full rounded-full bg-muted text-sm font-semibold disabled:opacity-50"
                 >
                   {working
-                    ? "Conectando…"
+                    ? t("Connecting…")
                     : hostCode
-                      ? "Volver a mostrar código"
-                      : "Generar código de vinculación"}
+                      ? t("Show code again")
+                      : t("Generate linking code")}
                 </button>
               ) : (
                 <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScannerError("");
+                      setScanning((value) => !value);
+                    }}
+                    className="glass inline-flex h-10 w-full items-center justify-center gap-2 rounded-full text-sm font-medium"
+                  >
+                    {scanning ? <CameraOff className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
+                    {scanning ? t("Close scanner") : t("Scan QR code")}
+                  </button>
+                  {scanning && (
+                    <div className="overflow-hidden rounded-2xl border border-white/10 bg-black">
+                      <video
+                        ref={videoRef}
+                        autoPlay
+                        muted
+                        playsInline
+                        className="aspect-video w-full object-cover"
+                      />
+                      <p className="flex items-center justify-center gap-2 px-3 py-2 text-xs text-white/80">
+                        <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                        {t("Point the camera at the host device's QR code")}
+                      </p>
+                    </div>
+                  )}
+                  {scannerError && (
+                    <p
+                      role="status"
+                      className="flex items-start gap-2 rounded-xl bg-destructive/10 p-3 text-xs text-destructive"
+                    >
+                      <CameraOff className="mt-0.5 h-4 w-4 shrink-0" />
+                      {scannerError}
+                    </p>
+                  )}
                   <label className="block text-sm font-medium">
-                    Código o enlace del anfitrión
+                    {t("Host code or link")}
                     <input
                       value={joinCode}
                       onChange={(event) => setJoinCode(event.target.value)}
-                      placeholder="ID o enlace de invitación"
+                      placeholder={t("ID or invitation link")}
                       className="mt-1.5 h-10 w-full rounded-2xl bg-muted px-3 font-mono text-sm outline-none"
                     />
                   </label>
                   <label className="block text-sm font-medium">
-                    Estrategia de sincronización
-                    <select
+                    {t("Sync strategy")}
+                    <Select
                       value={strategy}
-                      onChange={(event) => setStrategy(event.target.value as SyncStrategy)}
-                      className="mt-1.5 h-10 w-full rounded-2xl bg-muted px-3 outline-none"
+                      onValueChange={(value) => {
+                        if (value === "copy" || value === "overwrite" || value === "merge")
+                          setStrategy(value);
+                      }}
                     >
-                      <option value="copy">Copiar datos desde el dispositivo emisor</option>
-                      <option value="overwrite">Sobrescribir datos del dispositivo emisor</option>
-                      <option value="merge">Fusionar ambos dispositivos</option>
-                    </select>
+                      <SelectTrigger className="glass mt-1.5 h-10 rounded-2xl border-0 bg-muted">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="glass glass-solid glass-refract rounded-2xl border-border">
+                        <SelectItem value="copy">
+                          {t("Copy data from the sending device")}
+                        </SelectItem>
+                        <SelectItem value="overwrite">
+                          {t("Overwrite data on the sending device")}
+                        </SelectItem>
+                        <SelectItem value="merge">{t("Merge both devices")}</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </label>
                   <button
                     type="button"
@@ -424,25 +606,22 @@ export function SyncModal() {
                     onClick={startJoin}
                     className="h-10 w-full rounded-full bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50"
                   >
-                    {working ? "Sincronizando…" : "Conectar y sincronizar"}
+                    {working ? t("Syncing…") : t("Connect and sync")}
                   </button>
                 </>
               )}
               {connected && (
-                <p className="text-sm font-medium text-emerald-500">Conexión P2P activa.</p>
+                <p className="text-sm font-medium text-emerald-500">
+                  {t("P2P connection active.")}
+                </p>
               )}
             </div>
             <div className="flex flex-col items-center justify-center rounded-3xl bg-muted/50 p-5 text-center">
               {role === "host" && hostCode ? (
                 <>
-                  <QRCodeSVG
-                    value={`${window.location.origin}/ajustes?meld-peer=${encodeURIComponent(hostCode)}`}
-                    size={192}
-                    level="M"
-                    includeMargin
-                  />
+                  <QRCodeSVG value={hostCode} size={192} level="M" includeMargin />
                   <p className="mt-3 text-xs text-muted-foreground">
-                    Escanea el QR o comparte el código
+                    {t("Scan the QR code or share the code")}
                   </p>
                   <code className="mt-2 break-all rounded-xl bg-background/70 px-3 py-2 text-sm">
                     {hostCode}
@@ -453,28 +632,28 @@ export function SyncModal() {
                     className="mt-3 inline-flex h-9 items-center gap-2 rounded-full bg-background px-4 text-sm"
                   >
                     <Copy className="h-4 w-4" />
-                    Copiar enlace manual
+                    {t("Copy ID manually")}
                   </button>
                 </>
               ) : (
                 <div className="max-w-xs text-sm text-muted-foreground">
                   {role === "host"
-                    ? "Genera un código para mostrar aquí el QR de vinculación."
-                    : "Pide al anfitrión que genere el QR y escanéalo con la cámara del dispositivo."}
+                    ? t("Generate a code to show the linking QR here.")
+                    : t("Scan the QR code with the button on the left or enter the code manually.")}
                 </div>
               )}
             </div>
           </div>
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3 text-xs leading-relaxed text-muted-foreground">
             <strong className="text-foreground">
-              Requiere conexión a internet para conectar ambos dispositivos. Ningún dato pasa por
-              ningún servidor: la transferencia viaja directamente de dispositivo a dispositivo de
-              forma cifrada (Peer-to-Peer).
+              {t(
+                "An internet connection is required to connect both devices. No data goes through any server: it travels directly from device to device, encrypted (peer-to-peer).",
+              )}
             </strong>
             <p className="mt-1">
-              El servicio de señalización intercambia únicamente información temporal de conexión;
-              la red STUN puede ver las direcciones IP públicas. El contenido se transmite por un
-              canal WebRTC cifrado y no se almacena en esos servicios.
+              {t(
+                "The signaling service only exchanges temporary connection information; the STUN network can see public IP addresses. Content is sent over an encrypted WebRTC channel and is not stored on those services.",
+              )}
             </p>
           </div>
         </DialogContent>

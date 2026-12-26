@@ -1,9 +1,10 @@
+import { t } from "@/lib/i18n";
 import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
-import type { ProviderId } from "./ai/providers";
+import { createJSONStorage, persist } from "zustand/middleware";
+import type { ModelOption, ProviderId } from "./ai/providers";
 import { PROVIDERS } from "./ai/providers";
-
-export type SectionId = "calendario" | "paginas" | "tareas" | "carpetas" | "tags" | "diario";
+export type SectionId =
+  "calendario" | "paginas" | "tareas" | "carpetas" | "tags" | "diario" | "horarios";
 export type AccessMode = "read" | "write";
 export interface SectionAccess {
   enabled: boolean;
@@ -16,31 +17,28 @@ export interface LinkedDevice {
   peerId: string;
   lastSyncedAt: number;
 }
-
 const localId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
 function defaultDeviceName() {
-  if (typeof navigator === "undefined") return "Mi dispositivo";
+  if (typeof navigator === "undefined") return t("My device");
   if (/iPhone/i.test(navigator.userAgent)) return "iPhone";
   if (/iPad/i.test(navigator.userAgent)) return "iPad";
-  if (/Android/i.test(navigator.userAgent)) return "Móvil Android";
-  if (/Windows/i.test(navigator.userAgent)) return "PC Windows";
+  if (/Android/i.test(navigator.userAgent)) return t("Android phone");
+  if (/Windows/i.test(navigator.userAgent)) return t("Windows PC");
   if (/Mac/i.test(navigator.userAgent)) return "Mac";
-  return "Mi dispositivo";
+  return t("My device");
 }
-
 export const SECTION_LABELS: Record<SectionId, string> = {
-  calendario: "Calendario",
-  paginas: "Páginas",
-  tareas: "Tareas",
-  carpetas: "Carpetas",
+  calendario: t("Calendar"),
+  paginas: t("Pages"),
+  tareas: t("Tasks"),
+  carpetas: t("Folders"),
   tags: "Tags",
-  diario: "Diario",
+  diario: t("Journal"),
+  horarios: t("Schedules"),
 };
-
 export const SECTION_ORDER: SectionId[] = [
   "calendario",
   "paginas",
@@ -48,18 +46,43 @@ export const SECTION_ORDER: SectionId[] = [
   "carpetas",
   "tags",
   "diario",
+  "horarios",
 ];
-
 export const DEFAULT_ACCESS: AccessMap = {
-  calendario: { enabled: true, mode: "read" },
-  paginas: { enabled: true, mode: "read" },
-  tareas: { enabled: true, mode: "write" },
-  carpetas: { enabled: true, mode: "read" },
-  tags: { enabled: true, mode: "read" },
-  diario: { enabled: false, mode: "read" },
+  calendario: {
+    enabled: true,
+    mode: "read",
+  },
+  paginas: {
+    enabled: true,
+    mode: "read",
+  },
+  tareas: {
+    enabled: true,
+    mode: "write",
+  },
+  carpetas: {
+    enabled: true,
+    mode: "read",
+  },
+  tags: {
+    enabled: true,
+    mode: "read",
+  },
+  diario: {
+    enabled: false,
+    mode: "read",
+  },
+  horarios: {
+    enabled: true,
+    mode: "read",
+  },
 };
-
 interface SettingsState {
+  openAIModels: ModelOption[];
+  setOpenAIModels: (models: ModelOption[]) => void;
+  ollamaUrl: string;
+  setOllamaUrl: (url: string) => void;
   provider: ProviderId;
   models: Record<ProviderId, string>;
   apiKeys: Partial<Record<ProviderId, string>>;
@@ -69,7 +92,7 @@ interface SettingsState {
   reduceMotion: boolean;
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (v: boolean) => void;
-  /** Hours before a timed task's due time to send the "te quedan X horas" warning; 0 = off. */
+  /** Hours before a timed task's due time to send the "you have X hours left" warning; 0 = off. */
   taskWarnHours: number;
   setTaskWarnHours: (h: number) => void;
   deviceId: string;
@@ -91,7 +114,6 @@ interface SettingsState {
   setPinHash: (v: string | null) => void;
   setBiometric: (enabled: boolean, credentialId: string | null) => void;
   setAutoLock: (v: "immediate" | "1" | "5") => void;
-  language: "es";
   access: AccessMap;
   defaultAccess: AccessMap;
   setProvider: (p: ProviderId) => void;
@@ -105,7 +127,6 @@ interface SettingsState {
   setDefaultAccess: (s: SectionId, patch: Partial<SectionAccess>) => void;
   resetAccessToDefault: () => void;
 }
-
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
@@ -115,16 +136,29 @@ export const useSettings = create<SettingsState>()(
         openai: PROVIDERS.openai.models[0]?.id ?? "",
         google: PROVIDERS.google.models[0]?.id ?? "",
         openrouter: PROVIDERS.openrouter.models[0]?.id ?? "",
+        ollama: PROVIDERS.ollama.models[0]?.id ?? "",
       },
+      openAIModels: [],
       apiKeys: {},
+      ollamaUrl: "http://localhost:11434/v1",
+      setOllamaUrl: (ollamaUrl) =>
+        set({
+          ollamaUrl,
+        }),
       theme: "dark",
       journalEnabled: false,
       lockPastJournalEntries: true,
       reduceMotion: false,
       sidebarCollapsed: false,
-      setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+      setSidebarCollapsed: (sidebarCollapsed) =>
+        set({
+          sidebarCollapsed,
+        }),
       taskWarnHours: 2,
-      setTaskWarnHours: (taskWarnHours) => set({ taskWarnHours }),
+      setTaskWarnHours: (taskWarnHours) =>
+        set({
+          taskWarnHours,
+        }),
       deviceId: localId(),
       peerId: `meld-${localId()
         .replace(/[^a-zA-Z0-9_-]/g, "")
@@ -132,50 +166,124 @@ export const useSettings = create<SettingsState>()(
       deviceName: defaultDeviceName(),
       linkedDevices: [],
       setDeviceName: (deviceName) =>
-        set({ deviceName: deviceName.trim().slice(0, 40) || "Mi dispositivo" }),
-      setPeerId: (peerId) => set({ peerId }),
+        set({
+          deviceName: deviceName.trim().slice(0, 40) || t("My device"),
+        }),
+      setPeerId: (peerId) =>
+        set({
+          peerId,
+        }),
       saveLinkedDevice: (device) =>
         set((s) => ({
           linkedDevices: [
-            { ...device, lastSyncedAt: Date.now() },
+            {
+              ...device,
+              lastSyncedAt: Date.now(),
+            },
             ...s.linkedDevices.filter((existing) => existing.id !== device.id),
           ],
         })),
       removeLinkedDevice: (id) =>
-        set((s) => ({ linkedDevices: s.linkedDevices.filter((device) => device.id !== id) })),
+        set((s) => ({
+          linkedDevices: s.linkedDevices.filter((device) => device.id !== id),
+        })),
       lockEnabled: false,
       lockScope: "app",
       pinHash: null,
       biometricEnabled: false,
       biometricCredentialId: null,
       autoLock: "immediate",
-      setLockEnabled: (lockEnabled) => set({ lockEnabled }),
-      setLockScope: (lockScope) => set({ lockScope }),
-      setPinHash: (pinHash) => set({ pinHash }),
+      setLockEnabled: (lockEnabled) =>
+        set({
+          lockEnabled,
+        }),
+      setLockScope: (lockScope) =>
+        set({
+          lockScope,
+        }),
+      setPinHash: (pinHash) =>
+        set({
+          pinHash,
+        }),
       setBiometric: (biometricEnabled, biometricCredentialId) =>
-        set({ biometricEnabled, biometricCredentialId }),
-      setAutoLock: (autoLock) => set({ autoLock }),
-      language: "es",
+        set({
+          biometricEnabled,
+          biometricCredentialId,
+        }),
+      setAutoLock: (autoLock) =>
+        set({
+          autoLock,
+        }),
       access: DEFAULT_ACCESS,
       defaultAccess: DEFAULT_ACCESS,
-      setProvider: (provider) => set({ provider }),
-      setModel: (p, m) => set((s) => ({ models: { ...s.models, [p]: m } })),
-      setApiKey: (p, key) => set((s) => ({ apiKeys: { ...s.apiKeys, [p]: key.trim() } })),
-      setTheme: (theme) => set({ theme }),
-      setJournalEnabled: (journalEnabled) => set({ journalEnabled }),
-      setLockPastJournalEntries: (lockPastJournalEntries) => set({ lockPastJournalEntries }),
-      setReduceMotion: (reduceMotion) => set({ reduceMotion }),
+      setProvider: (provider) =>
+        set({
+          provider,
+        }),
+      setModel: (p, m) =>
+        set((s) => ({
+          models: {
+            ...s.models,
+            [p]: m,
+          },
+        })),
+      setOpenAIModels: (openAIModels) =>
+        set({
+          openAIModels,
+        }),
+      setApiKey: (p, key) =>
+        set((s) => ({
+          apiKeys: {
+            ...s.apiKeys,
+            [p]: key.trim(),
+          },
+        })),
+      setTheme: (theme) =>
+        set({
+          theme,
+        }),
+      setJournalEnabled: (journalEnabled) =>
+        set({
+          journalEnabled,
+        }),
+      setLockPastJournalEntries: (lockPastJournalEntries) =>
+        set({
+          lockPastJournalEntries,
+        }),
+      setReduceMotion: (reduceMotion) =>
+        set({
+          reduceMotion,
+        }),
       setAccess: (sec, patch) =>
-        set((s) => ({ access: { ...s.access, [sec]: { ...s.access[sec], ...patch } } })),
+        set((s) => ({
+          access: {
+            ...s.access,
+            [sec]: {
+              ...s.access[sec],
+              ...patch,
+            },
+          },
+        })),
       setDefaultAccess: (sec, patch) =>
         set((s) => ({
-          defaultAccess: { ...s.defaultAccess, [sec]: { ...s.defaultAccess[sec], ...patch } },
+          defaultAccess: {
+            ...s.defaultAccess,
+            [sec]: {
+              ...s.defaultAccess[sec],
+              ...patch,
+            },
+          },
         })),
-      resetAccessToDefault: () => set((s) => ({ access: s.defaultAccess })),
+      resetAccessToDefault: () =>
+        set((s) => ({
+          access: s.defaultAccess,
+        })),
     }),
     {
       name: "meld-settings",
-      version: 1,
+      version: 2,
+      migrate: (persistedState) => persistedState,
+      merge: mergePersistedSettings,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
     },
@@ -184,5 +292,45 @@ export const useSettings = create<SettingsState>()(
 
 /** Sections the AI may see, honouring the journal opt-in. */
 export function effectiveAccess(access: AccessMap, journalEnabled: boolean): AccessMap {
-  return { ...access, diario: journalEnabled ? access.diario : { enabled: false, mode: "read" } };
+  return {
+    ...access,
+    diario: journalEnabled
+      ? access.diario
+      : {
+          enabled: false,
+          mode: "read",
+        },
+  };
+}
+export function mergeAccessMap(value) {
+  const saved = value && typeof value === "object" ? value : {};
+  return Object.fromEntries(
+    SECTION_ORDER.map((section) => {
+      const current = saved[section];
+      return [
+        section,
+        {
+          ...DEFAULT_ACCESS[section],
+          ...(current && typeof current === "object" ? current : {}),
+        },
+      ];
+    }),
+  );
+}
+export function mergePersistedSettings(persistedState, currentState) {
+  const saved = persistedState && typeof persistedState === "object" ? persistedState : {};
+  return {
+    ...currentState,
+    ...saved,
+    models: {
+      ...currentState.models,
+      ...saved.models,
+    },
+    apiKeys: {
+      ...currentState.apiKeys,
+      ...saved.apiKeys,
+    },
+    access: mergeAccessMap(saved.access),
+    defaultAccess: mergeAccessMap(saved.defaultAccess),
+  };
 }

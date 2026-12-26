@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script>
+  // Runs at the address of the old app, so the browser gives it that app's data.
+  const done = (promise) =>
+    new Promise((resolve, reject) => {
+      promise.onsuccess = () => resolve(promise.result);
+      promise.onerror = () => reject(promise.error);
+    });
+  const base64 = async (blob) => {
+    const reader = new FileReader();
+    const loaded = new Promise((resolve, reject) => {
+      reader.onload = resolve;
+      reader.onerror = () => reject(reader.error);
+    });
+    reader.readAsDataURL(blob);
+    await loaded;
+    return reader.result.slice(reader.result.indexOf(",") + 1);
+  };
+  async function read() {
+    const settings = JSON.parse(localStorage.getItem("meld-settings"));
+    const tables = {};
+    if ((await indexedDB.databases()).some(({ name }) => name === "meld")) {
+      const database = await done(indexedDB.open("meld"));
+      for (const name of database.objectStoreNames)
+        tables[name] = await done(database.transaction(name).objectStore(name).getAll());
+      for (const attachment of tables.attachments ?? []) {
+        attachment.data = await base64(attachment.blob);
+        delete attachment.blob;
+      }
+    }
+    return { settings, tables };
+  }
+  // shortcut: everything travels as one text, which fails above about 380 MB of attachments;
+  // send them one by one if anybody gets there.
+  read()
+    .then(JSON.stringify, (error) => JSON.stringify({ error: String(error) }))
+    .catch((error) => JSON.stringify({ error: String(error) }))
+    .then((body) => fetch(location.href, { method: "POST", body }));
+</script>
