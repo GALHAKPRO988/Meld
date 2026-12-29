@@ -17,10 +17,12 @@ export function QuickAddSheet({
   open,
   onClose,
   defaultToday,
+  onCreated,
 }: {
   open: boolean;
   onClose: () => void;
   defaultToday?: boolean;
+  onCreated?: (task: Task) => void;
 }) {
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
@@ -62,18 +64,18 @@ export function QuickAddSheet({
         today.setDate(today.getDate() + ((6 - today.getDay() + 7) % 7));
         due = today.getTime();
       } else if (dateChoice === "custom" && customDue) due = new Date(customDue).getTime();
-      await db.tasks.add(
-        newTask({
-          title: parsed.title,
-          notes: notes.trim(),
-          due,
-          hasTime: dateChoice === "custom" ? hasTime : parsed.hasTime,
-          tagIds: [...new Set([...tagIds, ...parsedTagIds])],
-          folderId,
-          // @ts-expect-error types lost in the 1.5.0 recovery
-          priority: priorityChosen ? priority : (parsed.priority ?? priority),
-        }),
-      );
+      const task = newTask({
+        title: parsed.title,
+        notes: notes.trim(),
+        due,
+        hasTime: dateChoice === "custom" ? hasTime : parsed.hasTime,
+        tagIds: [...new Set([...tagIds, ...parsedTagIds])],
+        folderId,
+        // @ts-expect-error types lost in the 1.5.0 recovery
+        priority: priorityChosen ? priority : (parsed.priority ?? priority),
+      });
+      await db.tasks.add(task);
+      onCreated?.(task);
       onClose();
     } catch (error) {
       console.error("Could not create the task:", error);

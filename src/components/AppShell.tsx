@@ -1,4 +1,6 @@
 import { t } from "@/lib/i18n";
+import { AskSheet } from "@/components/AskSheet";
+import { Shortcuts } from "@/components/Shortcuts";
 import { Sidebar } from "@/components/Sidebar";
 import { TitleBar } from "@/components/TitleBar";
 import { UpdateButton } from "@/components/UpdateButton";
@@ -8,14 +10,28 @@ import { Toaster } from "@/components/ui/sonner";
 import { useReminders } from "@/hooks/use-reminders";
 import { defaultCalendarEvents } from "@/lib/calendar";
 import { db } from "@/lib/db";
-import { useSettings } from "@/lib/settings";
+import { useSettings, type Theme } from "@/lib/settings";
+import { shortcutText } from "@/lib/shortcuts";
+import { discardArchivedHabits } from "@/lib/trash";
+import { useUi } from "@/lib/ui";
 import { continuousSyncService, installSyncHooks } from "@/lib/sync-service";
-import { ensureBuiltinTemplates } from "@/lib/templates";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Sparkles } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { oldDataError } from "@/lib/old-data";
+const ChatSidebar = lazy(() => import("@/components/ChatSidebar"));
+
+/** Background of each theme for the browser and the phone status bar. */
+const THEME_COLORS: Record<Theme, string> = {
+  dark: "#171717",
+  light: "#f2f2ef",
+  graphite: "#22252a",
+  aqua: "#071d22",
+  phoenix: "#180707",
+};
+
 function useSettingsHydration() {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
@@ -77,6 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const hydrated = useSettingsHydration();
   const theme = useSettings((s) => s.theme);
   const reduceMotion = useSettings((s) => s.reduceMotion);
+  const shortcuts = useSettings((s) => s.shortcuts);
   const collapsed = useSettings((s) => s.sidebarCollapsed);
   const lockEnabled = useSettings((s) => s.lockEnabled);
   const lockScope = useSettings((s) => s.lockScope);
@@ -105,14 +122,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (oldDataError) toast.error(oldDataError, { id: "old-data", duration: Infinity });
   }, []);
   useEffect(() => {
-    ensureBuiltinTemplates().catch((error) => {
-      console.error("Could not load the built-in templates:", error);
-      toast.error(t("Could not load the built-in templates"));
-    });
+    import("@/lib/templates")
+      .then((module) => module.ensureBuiltinTemplates())
+      .catch((error) => {
+        console.error("Could not load the built-in templates:", error);
+        toast.error(t("Could not load the built-in templates"));
+      });
   }, []);
   useEffect(() => {
     (async () => {
       const year = new Date().getFullYear();
+      await discardArchivedHabits();
       const defaults = defaultCalendarEvents(year);
       const correctedDefaults = (await db.events.toArray())
         .filter(
@@ -150,8 +170,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           ];
         });
       if (correctedDefaults.length) await db.events.bulkPut(correctedDefaults);
+      // The ones the user deleted do not come back.
+      const deleted = new Set(
+        (await db.syncTombstones.bulkGet(defaults.map((event) => `events:${event.id}`))).map(
+          (marker) => marker?.recordId,
+        ),
+      );
+      const existing = await db.events.bulkGet(defaults.map((event) => event.id));
+      const kept = defaults.filter((event, index) => existing[index] || !deleted.has(event.id));
       // @ts-expect-error types lost in the 1.5.0 recovery
-      await db.events.bulkPut(defaults);
+      await db.events.bulkPut(kept);
     })().catch((error) => {
       console.error("Could not load the default events:", error);
       toast.error(t("Could not load the default events"));
@@ -210,23 +238,30 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", cancelTimer);
     };
   }, [lockEnabled, lockScope, autoLock, journalActive]);
+  const chatOpen = useUi((s) => s.chatOpen);
+  const setChatOpen = useUi((s) => s.setChatOpen);
+  const isLocked = hydrated && lockEnabled && (lockScope === "app" || journalActive) && locked;
+  // The full screen chat is the same conversation, so both are never on screen together.
+  const showChat = chatOpen && !isLocked && location.pathname !== "/chat";
   useEffect(() => {
-    const onKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        navigate({
-          to: "/buscar",
-        });
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigate]);
+    document.documentElement.classList.toggle("chat-open", showChat);
+  }, [showChat]);
   useEffect(() => {
     document.documentElement.classList.toggle("sidebar-collapsed", collapsed);
   }, [collapsed]);
   const [splash, setSplash] = useState(true);
   useReminders();
+  useEffect(() => {
+    // The moving background keeps the graphics card busy, so it rests while Meld is not in use.
+    const update = () =>
+      document.documentElement.classList.toggle("app-resting", !document.hasFocus());
+    window.addEventListener("focus", update);
+    window.addEventListener("blur", update);
+    return () => {
+      window.removeEventListener("focus", update);
+      window.removeEventListener("blur", update);
+    };
+  }, []);
   useEffect(() => {
     if (!hydrated) return;
     const t = setTimeout(() => setSplash(false), 650);
@@ -234,11 +269,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [hydrated]);
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle("dark", theme === "dark");
+    root.classList.toggle("dark", theme !== "light");
+    root.classList.toggle("theme-graphite", theme === "graphite");
+    root.classList.toggle("theme-aqua", theme === "aqua");
+    root.classList.toggle("theme-phoenix", theme === "phoenix");
     root.classList.toggle("reduce-motion", reduceMotion);
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", theme === "dark" ? "#171717" : "#f2f2ef");
+      ?.setAttribute("content", THEME_COLORS[theme]);
   }, [theme, reduceMotion]);
   useEffect(() => {
     // @ts-expect-error types lost in the 1.5.0 recovery
@@ -265,15 +303,33 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </div>
       <UpdateButton />
-      {hydrated && lockEnabled && (lockScope === "app" || journalActive) && locked && (
-        <LockScreen onUnlock={() => setLocked(false)} />
+      <Shortcuts disabled={!hydrated || isLocked} />
+      <AnimatePresence>
+        {showChat && (
+          <Suspense key="chat">
+            <ChatSidebar />
+          </Suspense>
+        )}
+      </AnimatePresence>
+      {hydrated && !chatOpen && !isLocked && !["/", "/chat"].includes(location.pathname) && (
+        <button
+          type="button"
+          onClick={() => setChatOpen(true)}
+          aria-label={t("Open the AI chat")}
+          title={`${t("Open the AI chat")} (${shortcutText(shortcuts.chat)})`}
+          className="glass glass-solid fixed right-0 top-1/2 z-30 grid h-14 w-5 -translate-y-1/2 lg:w-8 place-items-center rounded-l-2xl rounded-r-none text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <Sparkles className="relative z-10 h-4 w-4" />
+        </button>
       )}
+      {isLocked && <LockScreen onUnlock={() => setLocked(false)} />}
       <Splash show={splash} />
+      <AskSheet />
       <Toaster
         position="top-center"
         swipeDirections={["left", "right", "top"]}
         closeButton
-        theme={theme}
+        theme={theme === "light" ? "light" : "dark"}
         style={{
           // @ts-expect-error types lost in the 1.5.0 recovery
           "--normal-bg": "var(--glass-bg-solid)",

@@ -19,7 +19,7 @@ export function UpdateButton() {
   const [notesLoading, setNotesLoading] = useState(false);
   const [notesError, setNotesError] = useState("");
   const [releasePageUrl, setReleasePageUrl] = useState("");
-  const [electronUpdater, setElectronUpdater] = useState(false);
+  const [desktopUpdater, setDesktopUpdater] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const loadNotes = useCallback(() => {
@@ -42,7 +42,7 @@ export function UpdateButton() {
       .catch(() => setInfo(null));
   }, []);
   useEffect(() => {
-    setElectronUpdater(typeof window.meldUpdater !== "undefined");
+    setDesktopUpdater(typeof window.meldUpdater !== "undefined");
     return window.meldUpdater?.onDownloadProgress(({ percent }) => setDownloadProgress(percent));
   }, []);
   useEffect(() => {
@@ -154,7 +154,7 @@ export function UpdateButton() {
           >
             {t("Later")}
           </button>
-          {electronUpdater && info.platform === "windows" ? (
+          {desktopUpdater && info.platform === "windows" ? (
             <button
               type="button"
               onClick={() => void installLatest()}

@@ -1,4 +1,9 @@
 import { language, setLanguage, t } from "@/lib/i18n";
+import { hasPhoneCalendar } from "@/lib/phone-calendar";
+import { ask } from "@/lib/ui";
+import { PhoneCalendarSettings } from "@/components/PhoneCalendarSettings";
+import { GithubSettings } from "@/components/GithubSettings";
+import { ShortcutSettings } from "@/components/ShortcutSettings";
 import { AccessList } from "@/components/AccessList";
 import {
   GlassButton,
@@ -709,13 +714,14 @@ function ApiSection() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          t("Do you want to disconnect OpenRouter and delete the saved key?"),
-                        )
-                      )
-                        return;
+                    onClick={async () => {
+                      const accepted = await ask({
+                        title: t("Disconnect OpenRouter"),
+                        text: t("Do you want to disconnect OpenRouter and delete the saved key?"),
+                        action: t("Disconnect"),
+                        danger: true,
+                      });
+                      if (accepted === null) return;
                       s.setApiKey("openrouter", "");
                       toast.success(t("OpenRouter disconnected"));
                     }}
@@ -845,11 +851,12 @@ function ApiSection() {
 function Settings() {
   const s = useSettings();
   const trashCount = useLiveQuery(async () => {
-    const [pages, tasks] = await Promise.all([
+    const [pages, tasks, others] = await Promise.all([
       db.pages.filter((page) => !!page.deletedAt).count(),
       db.tasks.filter((task) => !!task.deletedAt).count(),
+      db.trash.count(),
     ]);
-    return pages + tasks;
+    return pages + tasks + others;
   }, []);
   const fileRef = useRef<any>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
@@ -930,6 +937,18 @@ function Settings() {
                     value: "light",
                     label: t("Light"),
                   },
+                  {
+                    value: "graphite",
+                    label: "Graphite",
+                  },
+                  {
+                    value: "aqua",
+                    label: "Aqua",
+                  },
+                  {
+                    value: "phoenix",
+                    label: t("Phoenix"),
+                  },
                 ]}
               />
             </Row>
@@ -1002,6 +1021,7 @@ function Settings() {
               <span className="text-sm text-muted-foreground">{trashCount ?? 0}</span>
               <ArrowRight className="h-4 w-4 text-muted-foreground" />
             </Link>
+            {hasPhoneCalendar && <PhoneCalendarSettings />}
             <div className="grid grid-cols-2 gap-2 p-1">
               <DataButton
                 icon={<Download className="h-4 w-4" />}
@@ -1043,6 +1063,15 @@ function Settings() {
               }}
             />
           </Section>
+          <Section title="GitHub" delay={0.18}>
+            <GithubSettings />
+          </Section>
+          {/* Phones have no Ctrl key. */}
+          <div className="hidden lg:block">
+            <Section title={t("Keyboard shortcuts")} delay={0.2}>
+              <ShortcutSettings />
+            </Section>
+          </div>
         </div>
       </div>
       <div className="mt-6 px-4">

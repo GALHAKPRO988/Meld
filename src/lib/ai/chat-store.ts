@@ -1,11 +1,12 @@
 import { locale, t } from "@/lib/i18n";
-import { db, uid, type StoredChat, type StoredChatMessage } from "@/lib/db";
+import { db, uid, type ItemRef, type StoredChat, type StoredChatMessage } from "@/lib/db";
 import { effectiveAccess, SECTION_LABELS, SECTION_ORDER, useSettings } from "@/lib/settings";
+import { discardWithUndo } from "@/lib/trash";
 import type { ModelMessage } from "ai";
 import { toast } from "sonner";
 import { create } from "zustand";
 import { createModel, PROVIDERS } from "./providers";
-import { buildTools, TOOL_LABELS, type AiAction } from "./tools";
+import type { AiAction } from "./tools";
 export type ChatPart =
   | {
       type: "text";
@@ -26,6 +27,8 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   parts: ChatPart[];
+  /** Items that the user mentioned with "@". */
+  mentions?: ItemRef[];
   error?: string;
 }
 interface ChatState {
@@ -39,11 +42,13 @@ interface ChatState {
     }
   >;
   abort: AbortController | null;
-  send: (text: string) => Promise<void>;
+  /** `openItem` is what the user has on screen while asking. */
+  send: (text: string, mentions?: ItemRef[], openItem?: ItemRef | null) => Promise<void>;
   reload: () => Promise<void>;
   stop: () => void;
   reset: () => void;
   loadChat: (chat: StoredChat) => void;
+  deleteChat: (id: string) => Promise<void>;
   undo: (actionId: string) => Promise<void>;
 }
 const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -60,6 +65,7 @@ function storedMessages(
     .map((message) => ({
       id: message.id,
       role: message.role,
+      ...(message.mentions?.length ? { mentions: message.mentions } : {}),
       text: message.parts
         .map((part) => {
           if (part.type === "text") return part.text;
@@ -117,7 +123,7 @@ function scheduleChatSave(
   }, 400);
   saveTimers.set(id, timer);
 }
-function systemPrompt() {
+function systemPrompt(refs: ItemRef[], openItem: ItemRef | null) {
   const { access, journalEnabled } = useSettings.getState();
   const acc = effectiveAccess(access, journalEnabled);
   const lines = SECTION_ORDER.filter((s) => s !== "diario" || journalEnabled).map((s) =>
@@ -134,6 +140,17 @@ function systemPrompt() {
     })} (time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}, ISO ${now.toISOString()}).`,
     "Access to the user's sections:",
     ...lines,
+    `The user is on the screen ${window.location.pathname}.`,
+    ...(refs.length
+      ? [
+          "Items the user chose for you. You can read and edit them directly with the tools, even if their section is read only:",
+          ...refs.map(
+            (ref) =>
+              `- ${ref.kind} ${JSON.stringify(ref.title)}, id ${ref.id}${ref.id === openItem?.id ? " (open on screen right now: this is what “this” or “here” means)" : ""}`,
+          ),
+          "Read an item before you edit it, and change only what the user asks for.",
+        ]
+      : []),
     "Use only the available tools. If you are asked about a section with no access or read-only access, explain that the user can change it with the wrench button.",
   ].join("\n");
 }
@@ -177,7 +194,7 @@ function errorMessage(err, provider) {
     return t("Could not connect to the provider. Check your connection.");
   return e?.message || t("Something went wrong while talking to the AI.");
 }
-export const useChat = create<any>()((set, get) => ({
+export const useChat = create<ChatState>()((set, get) => ({
   activeChatId: null,
   messages: [],
   status: "idle",
@@ -238,7 +255,7 @@ export const useChat = create<any>()((set, get) => ({
         Object.entries(get().actions).filter(([id]) => preservedActionIds.has(id)),
       ),
     });
-    await get().send(text);
+    await get().send(text, messages[lastUserIndex]?.mentions);
   },
   loadChat: (chat) => {
     const { activeChatId, messages, actions, abort } = get();
@@ -250,6 +267,7 @@ export const useChat = create<any>()((set, get) => ({
       messages: chat.messages.map((message) => ({
         id: message.id,
         role: message.role,
+        ...(message.mentions ? { mentions: message.mentions } : {}),
         parts: message.text
           ? [
               {
@@ -263,6 +281,22 @@ export const useChat = create<any>()((set, get) => ({
       actions: {},
       abort: null,
     });
+  },
+  deleteChat: async (id) => {
+    if (get().activeChatId === id) {
+      get().abort?.abort();
+      set({
+        activeChatId: null,
+        messages: [],
+        status: "idle",
+        actions: {},
+        abort: null,
+      });
+    }
+    // A save that was still waiting would bring the chat back.
+    clearTimeout(saveTimers.get(id));
+    saveTimers.delete(id);
+    await discardWithUndo("chat", id);
   },
   undo: async (actionId) => {
     const a = get().actions[actionId];
@@ -280,13 +314,13 @@ export const useChat = create<any>()((set, get) => ({
     const { activeChatId, messages, actions } = get();
     if (activeChatId) scheduleChatSave(activeChatId, messages, actions);
   },
-  send: async (text) => {
+  send: async (text, mentions = [], openItem = null) => {
     const settings = useSettings.getState();
     const provider = settings.provider;
     const apiKey = settings.apiKeys[provider] ?? "";
     if (provider === "openai" && !window.meldOpenAIAuth) return;
     if (provider !== "ollama" && provider !== "openai" && !apiKey) return;
-    const userMsg = {
+    const userMsg: ChatMessage = {
       id: uid(),
       role: "user",
       parts: [
@@ -295,6 +329,7 @@ export const useChat = create<any>()((set, get) => ({
           text,
         },
       ],
+      ...(mentions.length ? { mentions } : {}),
     };
     const assistantId = uid();
     const chatId = get().activeChatId ?? uid();
@@ -354,20 +389,31 @@ export const useChat = create<any>()((set, get) => ({
         provider === "openai" ? ((await window.meldOpenAIAuth?.getAccessToken()) ?? "") : apiKey;
       if (provider !== "ollama" && !authToken)
         throw new Error(t("Sign in with ChatGPT in Settings to continue."));
-      const [{ streamText, isStepCount }, model] = await Promise.all([
-        import("ai"),
-        createModel(
-          provider,
-          settings.models[provider] ?? PROVIDERS[provider].models[0]?.id ?? "",
-          authToken,
-          settings.ollamaUrl,
-        ),
-      ]);
-      const tools = buildTools(effectiveAccess(settings.access, settings.journalEnabled), report);
+      const [{ streamText, isStepCount }, { buildTools, TOOL_LABELS }, { buildItemTools }, model] =
+        await Promise.all([
+          import("ai"),
+          import("./tools"),
+          import("./item-tools"),
+          createModel(
+            provider,
+            settings.models[provider] ?? PROVIDERS[provider].models[0]?.id ?? "",
+            authToken,
+            settings.ollamaUrl,
+          ),
+        ]);
+      const access = effectiveAccess(settings.access, settings.journalEnabled);
+      const refs = [
+        ...new Map(
+          [...(openItem ? [openItem] : []), ...history.flatMap((message) => message.mentions ?? [])]
+            .reverse()
+            .map((ref) => [ref.id, ref]),
+        ).values(),
+      ];
+      const tools = { ...buildTools(access, report), ...buildItemTools(access, refs, report) };
       const result = streamText({
         // @ts-expect-error types lost in the 1.5.0 recovery
         model,
-        instructions: systemPrompt(),
+        instructions: systemPrompt(refs, openItem),
         messages: toModelMessages(history),
         tools,
         stopWhen: isStepCount(20),

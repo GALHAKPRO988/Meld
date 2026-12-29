@@ -5,7 +5,8 @@ import { EventItem, PageItem, SectionTitle, TaskItem } from "@/components/ItemRo
 import { PageHeader } from "@/components/PageHeader";
 import { TaskEditSheet } from "@/components/tasks/TaskSheets";
 import { db, ensureTag, type Tag } from "@/lib/db";
-import { mergeTags, removeTag } from "@/lib/tags";
+import { mergeTags } from "@/lib/tags";
+import { discardWithUndo } from "@/lib/trash";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "framer-motion";
@@ -89,7 +90,7 @@ function TagRow({ tag, uses, onMerge }: { tag: Tag; uses: number; onMerge: () =>
         <button
           type="button"
           aria-label={t("Delete tag")}
-          onClick={() => void removeTag(tag)}
+          onClick={() => void discardWithUndo("tag", tag.id)}
           className="p-1 text-muted-foreground"
         >
           <Trash2 className="h-4 w-4" />

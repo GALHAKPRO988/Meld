@@ -26,16 +26,3 @@ export async function mergeTags(source: Id, target: Id) {
     await db.tags.delete(source);
   });
 }
-export async function removeTag(tag: Tag) {
-  await db.transaction("rw", [db.tags, db.pages, db.tasks, db.events], async () => {
-    await db.tags.delete(tag.id);
-    for (const table of [db.pages, db.tasks, db.events])
-      await table
-        .where("tagIds")
-        .equals(tag.id)
-        // @ts-expect-error types lost in the 1.5.0 recovery
-        .modify((x) => {
-          x.tagIds = x.tagIds.filter((id) => id !== tag.id);
-        });
-  });
-}

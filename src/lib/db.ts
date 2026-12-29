@@ -89,10 +89,17 @@ export interface Attachment {
   name: string;
   createdAt: number;
 }
+/** Something of Meld that a chat message points to with "@". */
+export interface ItemRef {
+  kind: "page" | "task" | "event" | "schedule" | "board";
+  id: Id;
+  title: string;
+}
 export interface StoredChatMessage {
   id: Id;
   role: "user" | "assistant";
   text: string;
+  mentions?: ItemRef[];
 }
 export interface StoredChat {
   id: Id;
@@ -126,6 +133,38 @@ export interface SavedLink {
   createdAt: number;
   updatedAt: number;
 }
+/** Position and size are in board units. Lines and arrows can have a negative size. */
+export interface BoardItem {
+  id: Id;
+  type: "stroke" | "note" | "text" | "image" | "rect" | "ellipse" | "arrow";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
+  /** Stroke width, or font size of a text. */
+  size: number;
+  text?: string;
+  /** Strokes: x, y, x, y… relative to the position. */
+  points?: number[];
+  /** Images: "attachment:<id>". */
+  src?: string;
+}
+export interface Board {
+  id: Id;
+  title: string;
+  items: BoardItem[];
+  createdAt: number;
+  updatedAt: number;
+}
+/** How the user organizes an issue or pull request. Nothing of this is sent to GitHub. */
+export interface GithubItem {
+  /** "owner/repo#number" */
+  id: string;
+  priority: Priority;
+  status: "todo" | "doing" | "done";
+  updatedAt: number;
+}
 export interface Habit {
   id: Id;
   title: string;
@@ -154,6 +193,22 @@ export interface Schedule {
   aiWrite: boolean;
   createdAt?: number;
   updatedAt: number;
+}
+export type TrashKind =
+  "chat" | "habit" | "event" | "schedule" | "board" | "link" | "template" | "folder" | "tag";
+/** Something deleted, with all it needs to come back. */
+export interface TrashEntry {
+  /** "kind:id" */
+  id: string;
+  kind: TrashKind;
+  title: string;
+  icon?: string | undefined;
+  deletedAt: number;
+  updatedAt: number;
+  /** Deleted records of each table. */
+  rows: Record<string, object[]>;
+  /** Ids of what was inside the folder or had the tag, by table. */
+  uses?: Record<string, Id[]>;
 }
 export interface SyncTombstone {
   id: string;
@@ -246,6 +301,78 @@ export const BUILTIN_TEMPLATES: Omit<Template, "html" | "markdown">[] = [
     isBuiltin: true,
     createdAt: 0,
   },
+  {
+    id: "builtin-daily-planner",
+    title: t("Daily planner"),
+    description: t("Top three priorities, schedule and end-of-day review."),
+    icon: "☀️",
+    category: t("Organization"),
+    isBuiltin: true,
+    createdAt: 0,
+  },
+  {
+    id: "builtin-project",
+    title: t("Project plan"),
+    description: t("Goal, scope, milestones, risks and next steps."),
+    icon: "🚀",
+    category: t("Work"),
+    isBuiltin: true,
+    createdAt: 0,
+  },
+  {
+    id: "builtin-study-notes",
+    title: t("Study notes"),
+    description: t("Key ideas, questions and summary, Cornell style."),
+    icon: "🎓",
+    category: t("Study"),
+    isBuiltin: true,
+    createdAt: 0,
+  },
+  {
+    id: "builtin-reading-notes",
+    title: t("Book notes"),
+    description: t("Ideas, quotes and what you take from a book."),
+    icon: "📚",
+    category: t("Study"),
+    isBuiltin: true,
+    createdAt: 0,
+  },
+  {
+    id: "builtin-budget",
+    title: t("Monthly budget"),
+    description: t("Income, fixed costs, spending and savings."),
+    icon: "💰",
+    category: "Personal",
+    isBuiltin: true,
+    createdAt: 0,
+  },
+  {
+    id: "builtin-trip",
+    title: t("Trip planner"),
+    description: t("Bookings, day-by-day plan, luggage and costs."),
+    icon: "✈️",
+    category: "Personal",
+    isBuiltin: true,
+    createdAt: 0,
+  },
+  {
+    id: "builtin-workout",
+    title: t("Workout log"),
+    description: t("Weekly routine, sets, weights and progress."),
+    icon: "🏋️",
+    category: "Personal",
+    isBuiltin: true,
+    createdAt: 0,
+  },
+  {
+    id: "builtin-decision",
+    title: t("Decision record"),
+    description: t("Options, pros and cons, and why you chose one."),
+    icon: "⚖️",
+    category: t("Work"),
+    isBuiltin: true,
+    createdAt: 0,
+  },
 ];
 export class MeldDB extends Dexie {
   declare pages: EntityTable<Page, "id">;
@@ -262,6 +389,9 @@ export class MeldDB extends Dexie {
   declare habits: EntityTable<Habit, "id">;
   declare habitLogs: EntityTable<HabitLog, "id">;
   declare schedules: EntityTable<Schedule, "id">;
+  declare boards: EntityTable<Board, "id">;
+  declare githubItems: EntityTable<GithubItem, "id">;
+  declare trash: EntityTable<TrashEntry, "id">;
   constructor() {
     super("meld");
     this.version(1).stores({
@@ -376,6 +506,13 @@ export class MeldDB extends Dexie {
       habitLogs: "id, habitId, date, [habitId+date], updatedAt",
       schedules: "id, title, updatedAt",
     });
+    this.version(10).stores({
+      boards: "id, updatedAt",
+      githubItems: "id",
+      // Reminders are checked every 30 seconds: with the index, that no longer reads every page.
+      pages: "id, title, folderId, *tagIds, pinned, updatedAt, deletedAt, reminderAt",
+    });
+    this.version(11).stores({ trash: "id, deletedAt" });
     this.on("populate", (tx) => {
       const now = Date.now();
       tx.table("pages").add(

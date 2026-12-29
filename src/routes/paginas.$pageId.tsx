@@ -10,6 +10,7 @@ import { db, type Page } from "@/lib/db";
 import { countWords, htmlToMarkdown, markdownToHtml } from "@/lib/markdown";
 import { saveTemplate } from "@/lib/templates";
 import { moveToTrash, restoreFromTrash } from "@/lib/trash";
+import { useUi } from "@/lib/ui";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "framer-motion";
@@ -102,14 +103,20 @@ function PageEditorView({ initial }: { initial: Page }) {
   const titleRef = useRef<any>(null);
   const fileInputRef = useRef<any>(null);
   const pending = useRef({});
+  const saving = useRef(false);
   const flush = useCallback(async () => {
     const patch = pending.current;
     pending.current = {};
     if (Object.keys(patch).length === 0) return;
-    await db.pages.update(initial.id, {
-      ...patch,
-      updatedAt: Date.now(),
-    });
+    saving.current = true;
+    try {
+      await db.pages.update(initial.id, {
+        ...patch,
+        updatedAt: Date.now(),
+      });
+    } finally {
+      saving.current = false;
+    }
     setSaveState("saved");
   }, [initial.id]);
   const schedule = useCallback(
@@ -125,6 +132,23 @@ function PageEditorView({ initial }: { initial: Page }) {
     [flush],
   );
   useEffect(() => () => void flush(), [flush]);
+  const setOpenItem = useUi((state) => state.setOpenItem);
+  useEffect(() => {
+    setOpenItem({ kind: "page", id: initial.id, title });
+    return () => setOpenItem(null);
+  }, [initial.id, title, setOpenItem]);
+  // The AI or another device changed the page while it is open. What is being typed wins.
+  const shownHtml = useRef(html);
+  shownHtml.current = html;
+  useEffect(() => {
+    if (saving.current || Object.keys(pending.current).length) return;
+    setTitle(initial.title);
+    setIcon(initial.icon);
+    if (initial.html === shownHtml.current) return;
+    setHtml(initial.html);
+    setSource(initial.markdown);
+    setEditorKey((key) => key + 1);
+  }, [initial.title, initial.icon, initial.html, initial.markdown]);
   useEffect(() => {
     const el = titleRef.current;
     if (!el) return;

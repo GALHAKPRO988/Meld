@@ -2,10 +2,12 @@ import { t } from "@/lib/i18n";
 import { GlassSheet, GlassSwitch } from "@/components/glass/Glass";
 import { MobileMenuButton } from "@/components/PageHeader";
 import { db, uid } from "@/lib/db";
+import { discardWithUndo } from "@/lib/trash";
+import { ask, useUi } from "@/lib/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 const weekColumns = [
   t("Time"),
@@ -22,7 +24,16 @@ function SchedulesScreen() {
     useLiveQuery(() => db.schedules.orderBy("updatedAt").reverse().toArray(), []) ?? [];
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<any>(null);
-  const [viewing, setViewing] = useState<any>(null);
+  const [viewingId, setViewing] = useState<string | null>(null);
+  // Read from the database, so that what the AI changes shows up while it is open.
+  const viewing: any = schedules.find((schedule) => schedule.id === viewingId) ?? null;
+  const setOpenItem = useUi((state) => state.setOpenItem);
+  const viewingTitle = viewing?.title;
+  useEffect(() => {
+    if (!viewingId) return;
+    setOpenItem({ kind: "schedule", id: viewingId, title: viewingTitle ?? "" });
+    return () => setOpenItem(null);
+  }, [viewingId, viewingTitle, setOpenItem]);
   const newSchedule = () => {
     const now = Date.now();
     setDraft({
@@ -80,9 +91,13 @@ function SchedulesScreen() {
     toast.success(t("Schedule saved"));
   };
   const remove = async (schedule) => {
-    if (!window.confirm(t("Delete “{0}”?", schedule.title))) return;
-    await db.schedules.delete(schedule.id);
-    toast.success(t("Schedule deleted"));
+    const accepted = await ask({
+      title: t("Delete schedule"),
+      text: t("“{0}” will move to the trash.", schedule.title),
+      action: t("Delete"),
+      danger: true,
+    });
+    if (accepted !== null) await discardWithUndo("schedule", schedule.id);
   };
   return (
     <main className="pb-safe min-h-dvh px-4 pb-10 pt-5 lg:px-8 lg:pt-8">
@@ -110,7 +125,7 @@ function SchedulesScreen() {
               <article key={schedule.id} className="glass glass-refract rounded-[26px] p-4">
                 <button
                   type="button"
-                  onClick={() => setViewing(schedule)}
+                  onClick={() => setViewing(schedule.id)}
                   className="relative z-10 w-full text-left"
                 >
                   <h2 className="font-semibold">{schedule.title}</h2>
@@ -238,6 +253,14 @@ function SchedulesScreen() {
                   </tbody>
                 </table>
               </div>
+              <button
+                type="button"
+                onClick={() => useUi.getState().setChatOpen(true)}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-muted text-sm font-semibold"
+              >
+                <Sparkles className="h-4 w-4" />
+                {t("Ask the AI")}
+              </button>
               <button
                 type="button"
                 onClick={() => {

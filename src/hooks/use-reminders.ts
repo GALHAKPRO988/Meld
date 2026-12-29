@@ -59,7 +59,7 @@ export function useReminders() {
         const [events, allTasks, pages] = await Promise.all([
           db.events.toArray(),
           db.tasks.toArray(),
-          db.pages.toArray(),
+          db.pages.where("reminderAt").above(since).toArray(),
         ]);
         const tasks = allTasks.filter((task) => !task.deletedAt);
         for (const reminder of [

@@ -1,13 +1,14 @@
 import { locale, t } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
 import { useChat } from "@/lib/ai/chat-store";
-import { db } from "@/lib/db";
+import { db, type StoredChat } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "framer-motion";
-import { Clock3, MessageCircle, Search } from "lucide-react";
+import { Clock3, MessageCircle, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 function relativeDate(timestamp) {
   const age = Math.max(0, Date.now() - timestamp);
   if (age < 6e4) return t("Now");
@@ -35,6 +36,7 @@ function ChatsPage() {
       );
     });
   }, [chats, query]);
+  const deleteChat = useChat((state) => state.deleteChat);
   const openChat = (chat) => {
     loadChat(chat);
     navigate({
@@ -74,6 +76,7 @@ function ChatsPage() {
                   <motion.li
                     key={chat.id}
                     layout
+                    className="relative"
                     initial={{
                       opacity: 0,
                       y: 10,
@@ -94,7 +97,7 @@ function ChatsPage() {
                       type="button"
                       onClick={() => openChat(chat)}
                       className={cn(
-                        "glass flex w-full items-center gap-3 rounded-3xl p-4 text-left transition-colors hover:bg-muted/70",
+                        "glass flex w-full items-center gap-3 rounded-3xl p-4 pr-14 text-left transition-colors hover:bg-muted/70",
                         activeChatId === chat.id && "ring-1 ring-primary/40",
                       )}
                     >
@@ -113,6 +116,15 @@ function ChatsPage() {
                         <Clock3 className="h-3 w-3" />
                         {relativeDate(chat.updatedAt)}
                       </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deleteChat(chat.id)}
+                      aria-label={t("Delete {0}", chat.title || t("Untitled chat"))}
+                      title={t("Delete")}
+                      className="absolute right-3 top-1/2 z-20 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </motion.li>
                 );

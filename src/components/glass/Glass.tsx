@@ -1,5 +1,4 @@
 import { cn } from "@/lib/utils";
-import { Node } from "@tiptap/core";
 import { AnimatePresence, motion, type HTMLMotionProps } from "framer-motion";
 import { forwardRef, useEffect, type ReactNode } from "react";
 export const spring = {

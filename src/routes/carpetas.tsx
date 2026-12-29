@@ -6,14 +6,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { GlassButton, GlassSheet } from "@/components/glass/Glass";
 import { TaskEditSheet } from "@/components/tasks/TaskSheets";
 import { db, uid, type Folder, type Id } from "@/lib/db";
-import {
-  childrenOf,
-  deleteFolder,
-  descendantIds,
-  flattenTree,
-  folderPath,
-  moveFolder,
-} from "@/lib/folders";
+import { childrenOf, descendantIds, flattenTree, folderPath, moveFolder } from "@/lib/folders";
+import { discardWithUndo } from "@/lib/trash";
 import { cn } from "@/lib/utils";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -623,15 +617,9 @@ function FolderOptions({
               <button
                 type="button"
                 onClick={async () => {
-                  const undo = await deleteFolder(folder.id);
+                  if (!(await discardWithUndo("folder", folder.id))) return;
                   onClose();
                   onDeleted();
-                  toast(t("Folder deleted"), {
-                    action: {
-                      label: t("Undo"),
-                      onClick: () => void undo(),
-                    },
-                  });
                 }}
                 className="h-10 flex-1 rounded-xl bg-destructive text-sm font-semibold text-destructive-foreground"
               >

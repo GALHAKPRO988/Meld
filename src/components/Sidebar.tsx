@@ -2,11 +2,13 @@ import { t } from "@/lib/i18n";
 import { SECTION_ICONS } from "@/components/AccessList";
 import { SECTION_ROUTES } from "@/components/MainMenu";
 import { SECTION_LABELS, useSettings } from "@/lib/settings";
+import { shortcutText } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import {
   Bookmark,
   Flame,
+  Github,
   History,
   House,
   PanelLeftClose,
@@ -16,7 +18,6 @@ import {
   Table2,
   Trash2,
 } from "lucide-react";
-import { useEffect } from "react";
 const active = {
   className: "bg-muted text-foreground",
 };
@@ -25,19 +26,10 @@ const active = {
 export function Sidebar() {
   const collapsed = useSettings((s) => s.sidebarCollapsed);
   const setCollapsed = useSettings((s) => s.setSidebarCollapsed);
-  useNavigate();
-  useEffect(() => {
-    const onKey = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
-        e.preventDefault();
-        setCollapsed(!useSettings.getState().sidebarCollapsed);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [setCollapsed]);
+  const shortcuts = useSettings((s) => s.shortcuts);
+  const githubLogin = useSettings((s) => s.githubLogin);
   const item = cn(
-    "flex items-center gap-3 rounded-2xl py-2.5 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+    "flex shrink-0 items-center gap-3 rounded-2xl py-2.5 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
     collapsed ? "justify-center px-0" : "px-3",
   );
   const label = (t) => (collapsed ? <span className="sr-only">{t}</span> : t);
@@ -47,13 +39,13 @@ export function Sidebar() {
       aria-label={t("Navigation")}
       className="glass glass-solid fixed inset-y-3 left-3 z-30 hidden w-[calc(var(--sidebar-w)-24px)] flex-col gap-1 rounded-[30px] p-3 transition-[width] duration-300 lg:flex"
     >
-      <div className="relative z-10 flex h-full flex-col gap-1">
+      <div className="no-scrollbar relative z-10 flex h-full flex-col gap-1 overflow-y-auto">
         <button
           type="button"
           onClick={() => setCollapsed(!collapsed)}
           className={cn(item, "mb-1")}
           aria-label={collapsed ? t("Expand sidebar") : t("Collapse sidebar")}
-          title={"Ctrl + \\\\"}
+          title={shortcutText(shortcuts.sidebar)}
         >
           {collapsed ? (
             <PanelLeftOpen className="h-5 w-5" strokeWidth={1.7} />
@@ -119,6 +111,11 @@ export function Sidebar() {
             </div>
           );
         })}
+        {githubLogin && (
+          <Link to="/github" className={item} activeProps={active} title="GitHub">
+            <Github className="h-5 w-5 shrink-0" strokeWidth={1.7} /> {label("GitHub")}
+          </Link>
+        )}
         <div className="flex-1" />
         <Link to="/ajustes" className={item} activeProps={active} title={t("Settings")}>
           <Settings className="h-5 w-5 shrink-0" strokeWidth={1.7} /> {label(t("Settings"))}
@@ -134,6 +131,7 @@ export const SIDEBAR_SECTION_ORDER = [
   "carpetas",
   "calendario",
   "paginas",
+  "canvas",
   "tareas",
   "tags",
   "diario",

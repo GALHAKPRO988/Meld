@@ -13,10 +13,12 @@ import {
 } from "@/components/ui/select";
 import { db, uid } from "@/lib/db";
 import { buildHeatmapWeeks, calculateStreak, localDateString, toggleHabitDay } from "@/lib/habits";
+import { discardWithUndo } from "@/lib/trash";
+import { ask } from "@/lib/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "framer-motion";
-import { Archive, Flame, Pencil, Plus } from "lucide-react";
+import { Flame, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 function dateLabel(date) {
@@ -39,62 +41,50 @@ function HabitHeatmap({ habitId, color, logs, months = 6 }: any) {
   const selected = selectedDate ? new Date(`${selectedDate}T12:00:00`) : null;
   return (
     <div className="space-y-2">
-      <div className="flex items-start gap-1">
-        <div
-          aria-hidden="true"
-          className="grid shrink-0 grid-rows-[repeat(7,7px)] gap-0.5 pt-0.5 text-[8px] leading-[7px] text-muted-foreground/70 sm:grid-rows-[repeat(7,10px)]"
-        >
-          {WEEKDAYS_SHORT.map((weekday, index) => (
-            <span key={`${weekday}-${index}`} className="h-[7px] w-3 text-center sm:h-[10px]">
-              {weekday}
-            </span>
-          ))}
-        </div>
-        <div className="no-scrollbar min-w-0 flex-1 overflow-x-auto pb-1">
-          <div className="grid w-max grid-flow-col auto-cols-[7px] gap-0.5 sm:auto-cols-[10px]">
-            {weeks.map((week, weekIndex) => (
-              <div
-                key={weekIndex}
-                className="grid grid-rows-[repeat(7,7px)] gap-0.5 sm:grid-rows-[repeat(7,10px)]"
-              >
-                {week.map((date) => {
-                  const dateString = localDateString(date);
-                  const future = dateString > today;
-                  const done = completed.has(dateString);
-                  const isToday = dateString === today;
-                  return (
-                    <button
-                      key={dateString}
-                      type="button"
-                      title={`${dateLabel(date)} · ${done ? `✓ ${t("Completed")}` : t("No record")}`}
-                      aria-label={`${dateLabel(date)} · ${done ? t("Completed") : t("No record")}`}
-                      disabled={future}
-                      onMouseEnter={() => setSelectedDate(dateString)}
-                      onMouseLeave={() => setSelectedDate(null)}
-                      onFocus={() => setSelectedDate(dateString)}
-                      onBlur={() => setSelectedDate(null)}
-                      onClick={() => setSelectedDate(dateString)}
-                      className={[
-                        "size-[7px] rounded-[2px] transition-all focus-visible:outline focus-visible:outline-1 focus-visible:outline-white sm:size-[10px] sm:rounded-[3px]",
-                        done ? "" : "border border-white/[0.06] bg-white/[0.04] hover:bg-white/10",
-                        isToday ? "ring-1 ring-white/60" : "",
-                        future ? "pointer-events-none opacity-20" : "",
-                      ].join(" ")}
-                      style={
-                        done
-                          ? {
-                              backgroundColor: color,
-                              boxShadow: `0 0 8px ${color}88`,
-                            }
-                          : undefined
-                      }
-                    />
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </div>
+      <div className="grid max-w-[440px] grid-flow-col auto-cols-fr grid-cols-[14px] grid-rows-7 gap-0.5">
+        {WEEKDAYS_SHORT.map((weekday, index) => (
+          <span
+            key={`${weekday}-${index}`}
+            aria-hidden="true"
+            className="self-center text-[8px] leading-none text-muted-foreground/70"
+          >
+            {weekday}
+          </span>
+        ))}
+        {weeks.flat().map((date) => {
+          const dateString = localDateString(date);
+          const future = dateString > today;
+          const done = completed.has(dateString);
+          const isToday = dateString === today;
+          return (
+            <button
+              key={dateString}
+              type="button"
+              title={`${dateLabel(date)} · ${done ? `✓ ${t("Completed")}` : t("No record")}`}
+              aria-label={`${dateLabel(date)} · ${done ? t("Completed") : t("No record")}`}
+              disabled={future}
+              onMouseEnter={() => setSelectedDate(dateString)}
+              onMouseLeave={() => setSelectedDate(null)}
+              onFocus={() => setSelectedDate(dateString)}
+              onBlur={() => setSelectedDate(null)}
+              onClick={() => setSelectedDate(dateString)}
+              className={[
+                "aspect-square w-full rounded-[2px] transition-all focus-visible:outline focus-visible:outline-1 focus-visible:outline-white sm:rounded-[3px]",
+                done ? "" : "border border-white/[0.06] bg-white/[0.04] hover:bg-white/10",
+                isToday ? "ring-1 ring-white/60" : "",
+                future ? "pointer-events-none opacity-20" : "",
+              ].join(" ")}
+              style={
+                done
+                  ? {
+                      backgroundColor: color,
+                      boxShadow: `0 0 8px ${color}88`,
+                    }
+                  : undefined
+              }
+            />
+          );
+        })}
       </div>
       <div className="flex min-h-5 items-center justify-between text-[11px] text-muted-foreground">
         <span>
@@ -117,7 +107,7 @@ function HabitHeatmap({ habitId, color, logs, months = 6 }: any) {
     </div>
   );
 }
-function HabitCard({ habit, logs, onToggle, onEdit, onArchive }: any) {
+function HabitCard({ habit, logs, onToggle, onEdit, onDelete }: any) {
   const [celebrating, setCelebrating] = useState(false);
   const streak = useMemo(() => calculateStreak(habit.id, logs), [habit.id, logs]);
   const today = localDateString();
@@ -174,12 +164,12 @@ function HabitCard({ habit, logs, onToggle, onEdit, onArchive }: any) {
           </button>
           <button
             type="button"
-            onClick={() => onArchive(habit)}
-            aria-label={t("Archive {0}", habit.title)}
-            title={t("Archive habit")}
+            onClick={() => onDelete(habit)}
+            aria-label={t("Delete {0}", habit.title)}
+            title={t("Delete habit")}
             className="rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <Archive className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" />
           </button>
         </div>
         <motion.button
@@ -324,17 +314,14 @@ function HabitsScreen() {
       toast.error(t("Could not update the habit."));
     }
   };
-  const archiveHabit = async (habit) => {
-    if (!window.confirm(t("Do you want to archive the habit “{0}”?", habit.title))) return;
-    try {
-      await db.habits.update(habit.id, {
-        archived: true,
-      });
-      toast.success(t("Habit archived"));
-    } catch (error) {
-      console.error("Could not archive the habit:", error);
-      toast.error(t("Could not archive the habit."));
-    }
+  const deleteHabit = async (habit) => {
+    const accepted = await ask({
+      title: t("Delete habit"),
+      text: t("“{0}” will move to the trash with its record.", habit.title),
+      action: t("Delete"),
+      danger: true,
+    });
+    if (accepted !== null) await discardWithUndo("habit", habit.id);
   };
   return (
     <main className="pb-safe min-h-dvh px-4 pb-10 pt-5 lg:px-8 lg:pt-8">
@@ -371,7 +358,7 @@ function HabitsScreen() {
                 logs={availableLogs}
                 onToggle={handleToggleDay}
                 onEdit={openEditHabit}
-                onArchive={archiveHabit}
+                onDelete={deleteHabit}
               />
             ))}
           </div>

@@ -176,6 +176,125 @@
   --sidebar: var(--background);
 }
 
+/* Dark variants: they go on top of .dark, so only what changes is here. */
+.dark.theme-graphite {
+  --background: oklch(0.255 0.008 255);
+  --foreground: oklch(0.94 0.004 255);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.3 0.01 255);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.88 0.012 255);
+  --primary-foreground: oklch(0.255 0.008 255);
+  --secondary-foreground: var(--foreground);
+  --muted-foreground: oklch(0.71 0.012 255);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.9 0.02 255 / 0.12);
+  --input: oklch(0.9 0.02 255 / 0.15);
+  --ring: oklch(0.74 0.035 255);
+  --coral: oklch(0.78 0.04 255);
+  --sage: oklch(0.62 0.025 255);
+  --glass-tint: oklch(0.36 0.014 255 / 0.82);
+  --glass-bg-solid: oklch(0.305 0.011 255 / 0.86);
+  --glass-edge-top: oklch(0.92 0.02 255 / 0.34);
+  --halo-coral: oklch(0.72 0.03 255 / 0.13);
+  --halo-sage: oklch(0.5 0.03 255 / 0.18);
+}
+.dark.theme-aqua {
+  --background: oklch(0.215 0.03 215);
+  --foreground: oklch(0.96 0.012 200);
+  --card: oklch(0.85 0.08 200 / 0.06);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.265 0.038 212);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.84 0.105 195);
+  --primary-foreground: oklch(0.215 0.03 215);
+  --secondary: oklch(0.85 0.08 200 / 0.09);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.85 0.08 200 / 0.08);
+  --muted-foreground: oklch(0.73 0.035 205);
+  --accent: oklch(0.85 0.08 200 / 0.12);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.85 0.08 200 / 0.13);
+  --input: oklch(0.85 0.08 200 / 0.16);
+  --ring: oklch(0.8 0.115 195);
+  --coral: oklch(0.8 0.115 195);
+  --sage: oklch(0.62 0.08 215);
+  --glass-bg: oklch(0.85 0.08 200 / 0.08);
+  --glass-bg-strong: oklch(0.85 0.08 200 / 0.13);
+  --glass-tint: oklch(0.32 0.046 210 / 0.82);
+  --glass-bg-solid: oklch(0.265 0.038 212 / 0.86);
+  --glass-edge-top: oklch(0.9 0.08 195 / 0.42);
+  --glass-press-glow: oklch(0.88 0.1 195 / 0.38);
+  --halo-coral: oklch(0.72 0.12 195 / 0.17);
+  --halo-sage: oklch(0.52 0.09 235 / 0.22);
+}
+
+.dark.theme-phoenix {
+  --background: oklch(0.165 0.034 25);
+  --foreground: oklch(0.965 0.016 65);
+  --card: oklch(0.75 0.14 45 / 0.06);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.225 0.05 27);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.8 0.155 68);
+  --primary-foreground: oklch(0.18 0.045 28);
+  --secondary: oklch(0.75 0.14 45 / 0.1);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.75 0.14 45 / 0.09);
+  --muted-foreground: oklch(0.74 0.045 45);
+  --accent: oklch(0.75 0.15 45 / 0.15);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.78 0.13 50 / 0.15);
+  --input: oklch(0.78 0.13 50 / 0.18);
+  --ring: oklch(0.74 0.185 48);
+  --coral: oklch(0.74 0.185 48);
+  --sage: oklch(0.6 0.15 30);
+  --glass-bg: oklch(0.75 0.14 45 / 0.08);
+  --glass-bg-strong: oklch(0.75 0.14 45 / 0.13);
+  --glass-tint: oklch(0.285 0.06 28 / 0.82);
+  --glass-bg-solid: oklch(0.225 0.05 27 / 0.88);
+  --glass-edge-top: oklch(0.85 0.14 65 / 0.46);
+  --glass-press-glow: oklch(0.82 0.15 60 / 0.42);
+  --halo-coral: oklch(0.65 0.22 35 / 0.22);
+  --halo-sage: oklch(0.72 0.17 65 / 0.13);
+}
+
+/* Fire of the Phoenix theme: a glow that breathes and sparks that rise. */
+.phoenix-fire,
+.phoenix-sparks {
+  display: none;
+}
+.theme-phoenix .phoenix-fire {
+  display: block;
+  background:
+    radial-gradient(38% 46% at 24% 104%, oklch(0.72 0.17 58 / 0.15), transparent),
+    radial-gradient(46% 62% at 72% 106%, oklch(0.6 0.19 34 / 0.17), transparent),
+    linear-gradient(to top, oklch(0.36 0.11 28 / 0.26), transparent 75%);
+  animation: phoenix-breathe 7s ease-in-out infinite;
+}
+.theme-phoenix .phoenix-sparks {
+  display: block;
+  background-image:
+    radial-gradient(circle at 12% 18%, oklch(0.86 0.16 75 / 0.85) 1.3px, transparent 2.2px),
+    radial-gradient(circle at 37% 62%, oklch(0.74 0.2 45 / 0.75) 1.7px, transparent 2.8px),
+    radial-gradient(circle at 63% 31%, oklch(0.8 0.17 62 / 0.7) 1.1px, transparent 2px),
+    radial-gradient(circle at 81% 84%, oklch(0.7 0.21 38 / 0.8) 1.6px, transparent 2.6px),
+    radial-gradient(circle at 94% 47%, oklch(0.86 0.15 78 / 0.6) 1px, transparent 1.9px);
+  background-size: 420px 50vh;
+  mask-image: linear-gradient(to top, #000 45%, transparent 85%);
+  animation: phoenix-rise 16s linear infinite;
+}
+@keyframes phoenix-breathe {
+  50% {
+    opacity: 0.62;
+  }
+}
+@keyframes phoenix-rise {
+  to {
+    transform: translateY(-50vh);
+  }
+}
+
 /* ---------- Liquid glass ---------- */
 
 @utility glass {
@@ -297,12 +416,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .halo-coral,
-  .halo-sage {
+  .halo-sage,
+  .theme-phoenix .phoenix-fire,
+  .theme-phoenix .phoenix-sparks {
     animation: none;
   }
 }
 .reduce-motion .halo-coral,
-.reduce-motion .halo-sage {
+.reduce-motion .halo-sage,
+.reduce-motion.theme-phoenix .phoenix-fire,
+.reduce-motion.theme-phoenix .phoenix-sparks {
   animation: none;
 }
 
@@ -403,6 +526,33 @@
 }
 .prose-meld hr {
   border-color: var(--border);
+}
+
+/* Text of an issue or pull request */
+.github-body {
+  overflow-wrap: anywhere;
+}
+.github-body table {
+  display: block;
+  overflow-x: auto;
+}
+.github-body img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+.github-body summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.github-body li:has(> input) {
+  list-style: none;
+  margin-left: -1.3em;
+}
+.github-body input {
+  accent-color: var(--coral);
+  margin-right: 0.35em;
 }
 
 /* ---------- Tiptap editor ---------- */
@@ -678,8 +828,42 @@
   opacity: 0.7;
 }
 
+/* Gradient text. The toolbar uses the same colors for its samples. */
+[data-gradient="phoenix"] {
+  --text-gradient: linear-gradient(90deg, #ff3d2e, #ff8a1f 50%, #ffc53d);
+}
+[data-gradient="sunset"] {
+  --text-gradient: linear-gradient(90deg, #ff7a3d, #f0468a 55%, #9a5cff);
+}
+[data-gradient="ocean"] {
+  --text-gradient: linear-gradient(90deg, #14b8c8, #2f8bff 55%, #6a6bff);
+}
+[data-gradient="aurora"] {
+  --text-gradient: linear-gradient(90deg, #22c08a, #19b3d1 50%, #8b6dff);
+}
+[data-gradient="candy"] {
+  --text-gradient: linear-gradient(90deg, #ff5fa2, #c56bff 50%, #5b9dff);
+}
+[data-gradient="forest"] {
+  --text-gradient: linear-gradient(90deg, #8fbf2f, #2fae5f 50%, #12958a);
+}
+[data-gradient="gold"] {
+  --text-gradient: linear-gradient(90deg, #c98a12, #f2c14e 50%, #d99a2b);
+}
+[data-gradient="silver"] {
+  --text-gradient: linear-gradient(90deg, #7d8794, #b4bcc8 50%, #858f9c);
+}
+.meld-editor .ProseMirror [data-gradient] {
+  background-image: var(--text-gradient);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
 /* Find */
 .meld-editor .ProseMirror .search-hit {
+  -webkit-text-fill-color: currentColor;
   background: color-mix(in oklab, var(--warning) 35%, transparent);
   border-radius: 3px;
 }
@@ -731,71 +915,62 @@
   max-width: 430px;
   margin-inline: auto;
   @media (min-width: 1024px) {
-    max-width: 1280px;
-    margin-left: calc(var(--sidebar-w) + max(0px, (100vw - var(--sidebar-w) - 1280px) / 2));
+    max-width: min(1280px, 100vw - var(--sidebar-w) - var(--chat-w));
+    margin-left: calc(
+      var(--sidebar-w) + max(0px, (100vw - var(--sidebar-w) - var(--chat-w) - 1280px) / 2)
+    );
     margin-right: auto;
   }
 }
 :root {
   --sidebar-w: 248px;
+  /* Room that the open AI chat takes from the content. On narrower windows it goes on top. */
+  --chat-w: 0px;
+}
+@media (min-width: 1280px) {
+  html.chat-open {
+    --chat-w: 400px;
+  }
+}
+.chat-sidebar {
+  top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+}
+html.desktop-titlebar .chat-sidebar {
+  top: 3rem;
+}
+/* Boards use the whole window, not the content column. */
+.board-screen {
+  top: 0;
+}
+html.desktop-titlebar .board-screen {
+  top: 2.25rem;
+}
+@media (min-width: 1024px) {
+  .board-screen {
+    left: var(--sidebar-w);
+    right: var(--chat-w);
+  }
 }
 html.sidebar-collapsed {
   --sidebar-w: 88px;
 }
 
-/* Scrollbar moderno estándar (Firefox / navegadores modernos) */
+/* No scrollbars: every area scrolls with the wheel, the touchpad, the keyboard or a finger. */
 * {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-width: none;
 }
-
-/* Scrollbar webkit (Electron, Chrome, Edge, Safari en escritorio) */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  transition: background-color 0.2s ease;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
-  border-color: rgba(255, 255, 255, 0.15);
-}
-
-::-webkit-scrollbar-thumb:active {
-  background: rgba(255, 255, 255, 0.4);
-}
-
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-/* Modo claro (cuando esté activa la clase .light en html) */
-html.light * {
-  scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
-}
-
-html.light ::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.18);
-  border: 1px solid rgba(0, 0, 0, 0.05);
-}
-
-html.light ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.32);
+  display: none;
 }
 
 /* Leaves room for the custom Windows title bar. */
 html.desktop-titlebar aside[data-main-sidebar] {
   top: 3rem;
+}
+
+.app-resting .halo-coral,
+.app-resting .halo-sage,
+.app-resting .phoenix-fire,
+.app-resting .phoenix-sparks {
+  animation-play-state: paused;
 }

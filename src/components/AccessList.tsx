@@ -8,6 +8,7 @@ import {
   CalendarDays,
   FileText,
   Folder,
+  Presentation,
   SquareCheckBig,
   Table2,
   Tag,
@@ -21,6 +22,7 @@ export const SECTION_ICONS: Record<SectionId, LucideIcon> = {
   tags: Tag,
   diario: BookHeart,
   horarios: Table2,
+  canvas: Presentation,
 };
 
 /** Per-section AI access switches. Edits live access by default, or the defaults when `target="defaults"`. */

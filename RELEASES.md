@@ -13,12 +13,11 @@
 
 4. Create a GitHub release with the tag `v<version>` and upload these files without renaming them:
 
-   | File                           | Use                                                             |
-   | ------------------------------ | --------------------------------------------------------------- |
-   | `Meld-Setup_v<version>.exe`    | Installer. The updater of the app downloads this one.           |
-   | `Meld-Portable_v<version>.zip` | Portable app.                                                   |
-   | `Meld-Android_v<version>.apk`  | Android app.                                                    |
-   | `latest.yml`                   | Only for old Electron versions that still use electron-updater. |
+   | File                           | Use                                                   |
+   | ------------------------------ | ----------------------------------------------------- |
+   | `Meld-Setup_v<version>.exe`    | Installer. The updater of the app downloads this one. |
+   | `Meld-Portable_v<version>.zip` | Portable app.                                         |
+   | `Meld-Android_v<version>.apk`  | Android app.                                          |
 
 5. Paste the notes in the release. The app shows them as the changelog.
 

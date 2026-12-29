@@ -1,6 +1,6 @@
 [package]
 name = "meld"
-version = "1.6.0"
+version = "2.0.0"
 description = "Private, on-device personal organization with AI"
 edition = "2021"
 publish = false

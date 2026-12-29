@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { TagPicker } from "@/components/TagPicker";
 import { useAttachmentUrl } from "@/lib/attachments";
 import { db, uid } from "@/lib/db";
+import { discardWithUndo } from "@/lib/trash";
 import { cn } from "@/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -258,25 +259,7 @@ function LinkCard({ link, onEdit }: any) {
       toast.error(t("Could not update the link."));
     }
   };
-  const remove = async () => {
-    try {
-      await db.links.delete(link.id);
-      toast(t("Link deleted"), {
-        action: {
-          label: t("Undo"),
-          onClick: () => {
-            db.links.put(link).catch((error) => {
-              console.error("Could not restore the link:", error);
-              toast.error(t("Could not restore the link."));
-            });
-          },
-        },
-      });
-    } catch (error) {
-      console.error("Could not delete the link:", error);
-      toast.error(t("Could not delete the link."));
-    }
-  };
+  const remove = () => discardWithUndo("link", link.id);
   const actionInfo = ACTIONS[link.action];
   return (
     <motion.article

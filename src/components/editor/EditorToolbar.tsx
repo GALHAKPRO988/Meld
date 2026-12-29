@@ -7,6 +7,7 @@ import {
   Baseline,
   Bell,
   Bold,
+  CircleCheckBig,
   Code,
   Heading,
   Highlighter,
@@ -40,7 +41,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
-import { CALLOUT_TYPES } from "./custom-nodes";
+import { CALLOUT_TYPES, TEXT_GRADIENTS } from "./custom-nodes";
 import { CODE_LANGUAGES } from "./extensions";
 const PALETTE = [
   {
@@ -142,7 +143,15 @@ function Btn({
   );
 }
 const Sep = () => <span className="mx-1 h-5 w-px shrink-0 bg-border" />;
-export function EditorToolbar({ editor, visible, onFind, onMath, onImage, onReminder }: any) {
+export function EditorToolbar({
+  editor,
+  visible,
+  onFind,
+  onMath,
+  onImage,
+  onReminder,
+  onTask,
+}: any) {
   const [, force] = useReducer((x) => x + 1, 0);
   const [panel, setPanel] = useState<any>(null);
   const [href, setHref] = useState("");
@@ -171,7 +180,7 @@ export function EditorToolbar({ editor, visible, onFind, onMath, onImage, onRemi
   const pickerColor =
     typeof activeColor === "string" && /^#[\da-f]{6}$/i.test(activeColor) ? activeColor : "#ff7058";
   const applyPickedColor = (color) => {
-    if (panel === "color") c().setColor(color).run();
+    if (panel === "color") c().unsetMark("textGradient").setColor(color).run();
     else if (panel === "bg") c().setBackgroundColor(color).run();
     else if (panel === "highlight")
       c()
@@ -280,8 +289,9 @@ export function EditorToolbar({ editor, visible, onFind, onMath, onImage, onRemi
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => {
                                   if (panel === "color") {
-                                    if (col.value) c().setColor(col.value).run();
-                                    else c().unsetColor().run();
+                                    const plain = c().unsetMark("textGradient");
+                                    if (col.value) plain.setColor(col.value).run();
+                                    else plain.unsetColor().run();
                                   } else if (panel === "bg") {
                                     if (col.value) c().setBackgroundColor(col.value).run();
                                     else c().unsetBackgroundColor().run();
@@ -309,6 +319,37 @@ export function EditorToolbar({ editor, visible, onFind, onMath, onImage, onRemi
                               </button>
                             ))}
                           </div>
+                          {panel === "color" && (
+                            <div
+                              role="group"
+                              aria-label={t("Gradients")}
+                              className="flex flex-wrap items-center gap-1"
+                            >
+                              {TEXT_GRADIENTS.map(({ id, label }) => (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  aria-label={t("Gradient: {0}", label)}
+                                  title={label}
+                                  aria-pressed={is("textGradient", { id })}
+                                  onMouseDown={(e) => e.preventDefault()}
+                                  onClick={() => {
+                                    c().setMark("textGradient", { id }).run();
+                                    setPanel(null);
+                                  }}
+                                  className="grid h-9 w-12 shrink-0 place-items-center rounded-xl"
+                                >
+                                  <span
+                                    data-gradient={id}
+                                    className={cn(
+                                      "h-6 w-10 rounded-lg border border-border bg-[image:var(--text-gradient)]",
+                                      is("textGradient", { id }) && "ring-2 ring-ring",
+                                    )}
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          )}
                           <GlassColorPicker
                             value={pickerColor}
                             onChange={applyPickedColor}
@@ -652,6 +693,9 @@ export function EditorToolbar({ editor, visible, onFind, onMath, onImage, onRemi
                   }}
                 >
                   <Link2 className="h-[18px] w-[18px]" />
+                </Btn>
+                <Btn label={t("Task")} onClick={onTask}>
+                  <CircleCheckBig className="h-[18px] w-[18px]" />
                 </Btn>
                 <Btn label={t("Image")} onClick={onImage}>
                   <ImagePlus className="h-[18px] w-[18px]" />

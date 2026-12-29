@@ -1,6 +1,5 @@
 // Builds the Windows files of a GitHub release into release/.
 import { execSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import JSZip from "jszip";
 
@@ -17,20 +16,4 @@ zip.file("Meld.exe", readFileSync(`${output}/Meld.exe`));
 writeFileSync(
   `release/Meld-Portable_v${version}.zip`,
   await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }),
-);
-
-// Read by the oldest Electron versions. Later ones use the digest that GitHub publishes.
-const installer = readFileSync(`release/${setup}`);
-const sha512 = createHash("sha512").update(installer).digest("base64");
-writeFileSync(
-  "release/latest.yml",
-  `version: ${version}
-files:
-  - url: ${setup}
-    sha512: ${sha512}
-    size: ${installer.length}
-path: ${setup}
-sha512: ${sha512}
-releaseDate: '${new Date().toISOString()}'
-`,
 );

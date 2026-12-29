@@ -1,6 +1,7 @@
 import { t } from "@/lib/i18n";
+import { ask } from "@/lib/ui";
 import { resolveAttachments, saveAttachment, serializeAttachments } from "@/lib/attachments";
-import { db, newPage } from "@/lib/db";
+import { db, newPage, type Task } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
@@ -18,12 +19,19 @@ import {
   Strikethrough,
   Underline,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorToolbar } from "./EditorToolbar";
 import { editorExtensions } from "./extensions";
 import { FindBar } from "./FindBar";
 import { MathSheet } from "./MathSheet";
 import { filterSlash } from "./slash-items";
+import { insertTaskBlock, refreshTaskBlocks } from "./task-block";
+const QuickAddSheet = lazy(() =>
+  import("../tasks/TaskSheets").then((module) => ({ default: module.QuickAddSheet })),
+);
+const TaskEditSheet = lazy(() =>
+  import("../tasks/TaskSheets").then((module) => ({ default: module.TaskEditSheet })),
+);
 export interface RichEditorChange {
   html: string;
   words: number;
@@ -97,6 +105,9 @@ export function RichEditor({
   const [active, setActive] = useState(0);
   const [findOpen, setFindOpen] = useState(false);
   const [math, setMath] = useState<any>(null);
+  const [addingTask, setAddingTask] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const editorRef = useRef<Editor | null>(null);
   const blurTimer = useRef<any>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -117,6 +128,10 @@ export function RichEditor({
             latex: String(node.attrs["latex"] ?? ""),
             pos,
           }),
+        task: {
+          onOpen: (id) => void db.tasks.get(id).then((task) => setEditingTask(task ?? null)),
+          onChange: () => editorRef.current && void refreshTaskBlocks(editorRef.current),
+        },
       }),
     [placeholder],
   );
@@ -202,6 +217,7 @@ export function RichEditor({
       }, 150);
     },
   });
+  editorRef.current = editor;
   useEffect(() => {
     if (!editor) return;
     let cancelled = false;
@@ -210,6 +226,7 @@ export function RichEditor({
       editor.commands.setContent(resolved, {
         emitUpdate: false,
       });
+      void refreshTaskBlocks(editor, true);
       onChangeRef.current({
         html,
         words: editor.storage.characterCount.words(),
@@ -272,6 +289,7 @@ export function RichEditor({
           pos: null,
         });
       else if (a.type === "pageLink") editor.chain().focus().insertContent("[[").run();
+      else if (a.type === "task") setAddingTask(true);
       else if (a.type === "reminder") onReminder?.();
     },
     [editor, clearTrigger, onReminder],
@@ -396,12 +414,16 @@ export function RichEditor({
               l: t("Link"),
               I: Link2,
               a: "link",
-              f: () => {
+              f: async () => {
                 if (editor.isActive("link")) {
                   editor.chain().focus().unsetLink().run();
                   return;
                 }
-                const url = window.prompt(t("Link URL"));
+                const url = await ask({
+                  title: t("Link URL"),
+                  action: t("Add"),
+                  placeholder: "https://",
+                });
                 if (url)
                   editor
                     .chain()
@@ -504,6 +526,7 @@ export function RichEditor({
           })
         }
         onImage={() => fileRef.current?.click()}
+        onTask={() => setAddingTask(true)}
         {...(onReminder
           ? {
               onReminder,
@@ -553,6 +576,24 @@ export function RichEditor({
           setMath(null);
         }}
       />
+      <Suspense>
+        {addingTask && (
+          <QuickAddSheet
+            open
+            onClose={() => setAddingTask(false)}
+            onCreated={(task) => insertTaskBlock(editor, task)}
+          />
+        )}
+        {editingTask && (
+          <TaskEditSheet
+            task={editingTask}
+            onClose={() => {
+              setEditingTask(null);
+              void refreshTaskBlocks(editor);
+            }}
+          />
+        )}
+      </Suspense>
       <input
         ref={fileRef}
         type="file"

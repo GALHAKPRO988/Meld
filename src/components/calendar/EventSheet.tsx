@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { db, uid, type CalendarEvent } from "@/lib/db";
+import { discardWithUndo } from "@/lib/trash";
 import { cn } from "@/lib/utils";
 import { Bell, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -298,8 +299,7 @@ export function EventSheet({ draft, onClose }: { draft: EventDraft | null; onClo
                 type="button"
                 aria-label={t("Delete event")}
                 onClick={async () => {
-                  await db.events.delete(ev.id);
-                  onClose();
+                  if (await discardWithUndo("event", ev.id)) onClose();
                 }}
                 className="grid h-11 w-11 place-items-center rounded-2xl bg-destructive/10 text-destructive"
               >

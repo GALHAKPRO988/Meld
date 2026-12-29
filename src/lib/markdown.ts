@@ -1,6 +1,7 @@
 import { marked as x } from "marked";
 import TurndownService from "turndown";
 import { gfm } from "turndown-plugin-gfm";
+import { restoreTaskBlocks, taskBlockToMarkdown } from "./task-blocks";
 let service: TurndownService | null = null;
 function getService() {
   if (service) return service;
@@ -27,6 +28,11 @@ function getService() {
     replacement: (content, node) => {
       return `<span style="${node.getAttribute("style") ?? ""}">${content}</span>`;
     },
+  });
+  td.addRule("textGradient", {
+    filter: (node) => node.nodeName === "SPAN" && node.hasAttribute("data-gradient"),
+    replacement: (content, node) =>
+      `<span data-gradient="${(node as Element).getAttribute("data-gradient")}">${content}</span>`,
   });
   td.addRule("alignedBlock", {
     filter: (node) =>
@@ -61,6 +67,10 @@ function getService() {
   td.addRule("taskList", {
     filter: (node) => node.nodeName === "UL" && node.getAttribute("data-type") === "taskList",
     replacement: (content) => `\n\n${content}\n\n`,
+  });
+  td.addRule("taskBlock", {
+    filter: (node) => node.nodeName === "DIV" && node.hasAttribute("data-meld-task"),
+    replacement: (_content, node) => taskBlockToMarkdown(node as Element),
   });
   td.addRule("callout", {
     filter: (node) => node.nodeName === "DIV" && node.hasAttribute("data-callout"),
@@ -132,6 +142,7 @@ export function markdownToHtml(md: string): string {
       input.remove();
       if (!li.querySelector(":scope > p")) li.innerHTML = `<p>${li.innerHTML.trim()}</p>`;
     });
+    restoreTaskBlocks(ul);
   });
   const root = doc.body.firstElementChild;
   // @ts-expect-error types lost in the 1.5.0 recovery

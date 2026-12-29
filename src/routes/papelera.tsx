@@ -1,7 +1,13 @@
 import { t } from "@/lib/i18n";
 import { PageHeader } from "@/components/PageHeader";
 import { GlassSheet } from "@/components/glass/Glass";
-import { emptyTrash, getTrashItems, permanentlyDelete, restoreFromTrash } from "@/lib/trash";
+import {
+  emptyTrash,
+  getTrashItems,
+  permanentlyDelete,
+  restoreFromTrash,
+  type TrashItem,
+} from "@/lib/trash";
 import { createFileRoute } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "framer-motion";
@@ -12,6 +18,32 @@ export const Route = createFileRoute("/papelera")({
   head: () => ({ meta: [{ title: t("Trash · Meld") }] }),
   component: TrashScreen,
 });
+const KIND_ICONS: Record<TrashItem["kind"], string> = {
+  page: "📄",
+  task: "☑️",
+  chat: "💬",
+  habit: "🔥",
+  event: "📅",
+  schedule: "🗓️",
+  board: "🎨",
+  link: "🔖",
+  template: "📋",
+  folder: "📁",
+  tag: "🏷️",
+};
+const KIND_NAMES: Record<TrashItem["kind"], string> = {
+  page: t("Page"),
+  task: t("Task"),
+  chat: t("Chat"),
+  habit: t("Habit"),
+  event: t("Event"),
+  schedule: t("Schedule"),
+  board: t("Board"),
+  link: t("Link"),
+  template: t("Template"),
+  folder: t("Folder"),
+  tag: t("Tag"),
+};
 function relativeDeletionDate(timestamp: number) {
   const days = Math.floor((Date.now() - timestamp) / 864e5);
   if (days <= 0) return t("Deleted today");
@@ -33,7 +65,7 @@ function TrashScreen() {
   const restore = async (item) => {
     try {
       await restoreFromTrash(item.kind, item.id);
-      toast.success(item.kind === "page" ? t("Page restored") : t("Task restored"));
+      toast.success(t("Restored"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("Could not restore the item"));
     }
@@ -101,12 +133,12 @@ function TrashScreen() {
                 <div className="relative z-10 flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted text-xl">
-                      {entry.kind === "page" ? entry.item.icon || "📄" : "☑️"}
+                      {entry.icon || KIND_ICONS[entry.kind]}
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{entry.title}</p>
                       <p className="text-xs text-muted-foreground">
-                        {relativeDeletionDate(entry.deletedAt)}
+                        {KIND_NAMES[entry.kind]} · {relativeDeletionDate(entry.deletedAt)}
                       </p>
                     </div>
                   </div>

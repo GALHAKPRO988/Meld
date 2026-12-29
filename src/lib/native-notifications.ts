@@ -103,7 +103,7 @@ export async function syncNativeReminders(taskWarnHours) {
   const [events, storedTasks, storedPages] = await Promise.all([
     db.events.toArray(),
     db.tasks.toArray(),
-    db.pages.toArray(),
+    db.pages.where("reminderAt").above(now).toArray(),
   ]);
   const tasks = storedTasks.filter((task) => !task.deletedAt);
   const pages = storedPages.filter((page) => !page.deletedAt);

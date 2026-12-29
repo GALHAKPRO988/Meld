@@ -16,6 +16,9 @@ export type SyncTableName =
   | "habits"
   | "habitLogs"
   | "schedules"
+  | "boards"
+  | "githubItems"
+  | "trash"
   | "syncTombstones";
 export interface SyncSnapshot {
   app: "meld";
@@ -63,6 +66,9 @@ export const tableNames: SyncTableName[] = [
   "habits",
   "habitLogs",
   "schedules",
+  "boards",
+  "githubItems",
+  "trash",
   "syncTombstones",
 ];
 const MAX_SNAPSHOT_BYTES = 104857600;
@@ -96,6 +102,9 @@ export async function createSyncSnapshot(): Promise<SyncSnapshot> {
     habits,
     habitLogs,
     schedules,
+    boards,
+    githubItems,
+    trash,
     syncTombstones,
   ] = await Promise.all([
     db.pages.toArray(),
@@ -110,6 +119,9 @@ export async function createSyncSnapshot(): Promise<SyncSnapshot> {
     db.habits.toArray(),
     db.habitLogs.toArray(),
     db.schedules.toArray(),
+    db.boards.toArray(),
+    db.githubItems.toArray(),
+    db.trash.toArray(),
     db.syncTombstones.toArray(),
   ]);
   return {
@@ -136,6 +148,9 @@ export async function createSyncSnapshot(): Promise<SyncSnapshot> {
       habits,
       habitLogs,
       schedules,
+      boards,
+      githubItems,
+      trash,
       syncTombstones,
     },
   };
@@ -144,8 +159,14 @@ function validateSnapshot(snapshot: SyncSnapshot) {
   if (!snapshot || snapshot.app !== "meld" || snapshot.schema !== 2 || !snapshot.tables)
     throw new Error(t("The received copy is not valid."));
   for (const name of tableNames) {
-    const optionalForOlderDevices =
-      name === "habits" || name === "habitLogs" || name === "schedules";
+    const optionalForOlderDevices = [
+      "habits",
+      "habitLogs",
+      "schedules",
+      "boards",
+      "githubItems",
+      "trash",
+    ].includes(name);
     if (!Array.isArray(snapshot.tables[name]) && !optionalForOlderDevices)
       throw new Error(t("The received copy does not contain the {0} table.", name));
     if ((snapshot.tables[name]?.length ?? 0) > 1e5)
@@ -214,7 +235,8 @@ export async function replaceDatabase(snapshot: SyncSnapshot) {
   });
   await withoutSyncHooks(() =>
     db.transaction("rw", db.tables, async () => {
-      for (const name of tableNames) await db.table(name).clear();
+      // An older device does not know the newest tables: its copy must not empty them.
+      for (const name of tableNames) if (snapshot.tables[name]) await db.table(name).clear();
       for (const name of tableNames) {
         const entries = name === "attachments" ? attachments : (snapshot.tables[name] ?? []);
         if (entries.length) await db.table(name).bulkPut(entries);

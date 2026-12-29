@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/react";
 import {
   Bell,
   CircleCheck,
+  CircleCheckBig,
   CodeXml,
   FileText,
   Heading1,
@@ -38,6 +39,9 @@ export type SlashAction =
     }
   | {
       type: "pageLink";
+    }
+  | {
+      type: "task";
     }
   | {
       type: "reminder";
@@ -126,6 +130,16 @@ export const SLASH_ITEMS: SlashItem[] = [
     keywords: "lista numerada ordered numbered list",
     icon: ListOrdered,
     action: run((e) => e.chain().focus().toggleOrderedList().run()),
+  },
+  {
+    id: "task",
+    label: t("Task"),
+    hint: t("Also in your tasks"),
+    keywords: "tarea pendiente task todo",
+    icon: CircleCheckBig,
+    action: {
+      type: "task",
+    },
   },
   {
     id: "todo",

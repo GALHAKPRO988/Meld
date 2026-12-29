@@ -37,6 +37,8 @@ export function Halo() {
     <div className="pointer-events-none fixed inset-0 -z-0 overflow-hidden" aria-hidden>
       <div className="halo-coral absolute left-[5%] top-[30%] h-[55vh] w-[55vh] blur-3xl" />
       <div className="halo-sage absolute right-[0%] top-[45%] h-[60vh] w-[60vh] blur-3xl" />
+      <div className="phoenix-fire absolute inset-x-0 bottom-0 h-[70vh]" />
+      <div className="phoenix-sparks absolute inset-x-0 -bottom-[50vh] top-0" />
       <div className="grain absolute inset-0" />
     </div>
   );

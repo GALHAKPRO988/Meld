@@ -17,8 +17,9 @@ import { ReactMarkViewRenderer } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import "katex/dist/katex.min.css";
 import { common, createLowlight } from "lowlight";
-import { Callout, SearchHighlight } from "./custom-nodes";
+import { Callout, SearchHighlight, TextGradient } from "./custom-nodes";
 import { InternalLinkMarkView } from "./InternalLinkMarkView";
+import { TaskBlock, type TaskBlockOptions } from "./task-block";
 export const lowlight = createLowlight(common);
 export const CODE_LANGUAGES = [
   {
@@ -132,6 +133,7 @@ const LocalImage = Image.extend({
 });
 export interface EditorHooks {
   onMathClick?: (kind: "inline" | "block", node: PMNode, pos: number) => void;
+  task?: TaskBlockOptions;
 }
 export function editorExtensions(placeholder: string, hooks: EditorHooks = {}) {
   return [
@@ -163,6 +165,7 @@ export function editorExtensions(placeholder: string, hooks: EditorHooks = {}) {
     TextStyle,
     Color,
     BackgroundColor,
+    TextGradient,
     Subscript,
     Superscript,
     TableKit.configure({
@@ -198,6 +201,7 @@ export function editorExtensions(placeholder: string, hooks: EditorHooks = {}) {
       },
     }),
     Callout,
+    TaskBlock.configure(hooks.task),
     SearchHighlight,
     Placeholder.configure({
       placeholder: ({ node }) =>

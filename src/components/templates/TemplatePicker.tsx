@@ -1,6 +1,7 @@
 import { t } from "@/lib/i18n";
 import { GlassSheet } from "@/components/glass/Glass";
 import { db, type Template } from "@/lib/db";
+import { discardWithUndo } from "@/lib/trash";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Eye, FilePlusCorner, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -42,9 +43,7 @@ export function TemplatePicker({ onSelect }: { onSelect: (template: Template) =>
         {deleting ? (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              {t("This will delete “")}
-              {deleting.title}
-              {t("”. This action cannot be undone.")}
+              {t("“{0}” will move to the trash.", deleting.title)}
             </p>
             <div className="flex gap-2">
               <button
@@ -57,15 +56,9 @@ export function TemplatePicker({ onSelect }: { onSelect: (template: Template) =>
               <button
                 type="button"
                 onClick={async () => {
-                  try {
-                    await db.templates.delete(deleting.id);
-                    setDeleting(null);
-                    setPreview(null);
-                    toast.success(t("Template deleted"));
-                  } catch (error) {
-                    console.error("Could not delete the template:", error);
-                    toast.error(t("Could not delete the template"));
-                  }
+                  if (!(await discardWithUndo("template", deleting.id))) return;
+                  setDeleting(null);
+                  setPreview(null);
                 }}
                 className="h-11 flex-1 rounded-2xl bg-destructive text-sm font-semibold text-destructive-foreground"
               >

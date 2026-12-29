@@ -3,8 +3,9 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { ModelOption, ProviderId } from "./ai/providers";
 import { PROVIDERS } from "./ai/providers";
+import { DEFAULT_SHORTCUTS, type ShortcutId } from "./shortcuts";
 export type SectionId =
-  "calendario" | "paginas" | "tareas" | "carpetas" | "tags" | "diario" | "horarios";
+  "calendario" | "paginas" | "tareas" | "carpetas" | "tags" | "diario" | "horarios" | "canvas";
 export type AccessMode = "read" | "write";
 export interface SectionAccess {
   enabled: boolean;
@@ -38,6 +39,7 @@ export const SECTION_LABELS: Record<SectionId, string> = {
   tags: "Tags",
   diario: t("Journal"),
   horarios: t("Schedules"),
+  canvas: "Canvas",
 };
 export const SECTION_ORDER: SectionId[] = [
   "calendario",
@@ -47,6 +49,7 @@ export const SECTION_ORDER: SectionId[] = [
   "tags",
   "diario",
   "horarios",
+  "canvas",
 ];
 export const DEFAULT_ACCESS: AccessMap = {
   calendario: {
@@ -77,7 +80,12 @@ export const DEFAULT_ACCESS: AccessMap = {
     enabled: true,
     mode: "read",
   },
+  canvas: {
+    enabled: true,
+    mode: "read",
+  },
 };
+export type Theme = "dark" | "light" | "graphite" | "aqua" | "phoenix";
 interface SettingsState {
   openAIModels: ModelOption[];
   setOpenAIModels: (models: ModelOption[]) => void;
@@ -86,7 +94,14 @@ interface SettingsState {
   provider: ProviderId;
   models: Record<ProviderId, string>;
   apiKeys: Partial<Record<ProviderId, string>>;
-  theme: "dark" | "light";
+  theme: Theme;
+  /** Key of each shortcut. They always need Ctrl (Cmd on Mac). */
+  shortcuts: Record<ShortcutId, string>;
+  setShortcuts: (shortcuts: Record<ShortcutId, string>) => void;
+  /** Personal access token, only stored on this device. Empty while GitHub is not connected. */
+  githubToken: string;
+  githubLogin: string;
+  setGithub: (githubToken: string, githubLogin: string) => void;
   journalEnabled: boolean;
   lockPastJournalEntries: boolean;
   reduceMotion: boolean;
@@ -119,7 +134,7 @@ interface SettingsState {
   setProvider: (p: ProviderId) => void;
   setModel: (p: ProviderId, m: string) => void;
   setApiKey: (p: ProviderId, key: string) => void;
-  setTheme: (t: "dark" | "light") => void;
+  setTheme: (theme: Theme) => void;
   setJournalEnabled: (v: boolean) => void;
   setLockPastJournalEntries: (locked: boolean) => void;
   setReduceMotion: (v: boolean) => void;
@@ -146,6 +161,18 @@ export const useSettings = create<SettingsState>()(
           ollamaUrl,
         }),
       theme: "dark",
+      shortcuts: DEFAULT_SHORTCUTS,
+      setShortcuts: (shortcuts) =>
+        set({
+          shortcuts,
+        }),
+      githubToken: "",
+      githubLogin: "",
+      setGithub: (githubToken, githubLogin) =>
+        set({
+          githubToken,
+          githubLogin,
+        }),
       journalEnabled: false,
       lockPastJournalEntries: true,
       reduceMotion: false,
@@ -329,6 +356,10 @@ export function mergePersistedSettings(persistedState, currentState) {
     apiKeys: {
       ...currentState.apiKeys,
       ...saved.apiKeys,
+    },
+    shortcuts: {
+      ...currentState.shortcuts,
+      ...saved.shortcuts,
     },
     access: mergeAccessMap(saved.access),
     defaultAccess: mergeAccessMap(saved.defaultAccess),

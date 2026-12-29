@@ -32,9 +32,10 @@
 
 - Write in a visual editor based on Tiptap, or switch to Markdown mode.
 - Use rich text, headings, lists and task lists, tables, highlighted code blocks, images, callouts, toggles and formulas.
+- Type `/` and choose **Task** to create a task inside a page. It is the same task that you see in Tasks: complete it, edit it or give it a date from either place. Removing the block from the page keeps the task.
 - Link pages by typing `[[`, and copy the content as Markdown.
 - Organize pages with folders and tags, pin them, and set reminders on them.
-- Start from the built-in templates, or save any page as a reusable template.
+- Start from the 13 built-in templates, or save any page as a reusable template.
 - Attachments are stored locally with the rest of your data.
 
 ### Tasks
@@ -55,10 +56,17 @@
 - Build schedules, and decide whether the AI can read or edit each one.
 - Save links with a goal date and mark them as done.
 
+### Canvas
+
+- Draw on boards without borders, and add post-its, texts, shapes, arrows and photos.
+- Paste or drop images, zoom with the wheel or two fingers, and undo any step.
+- Boards save themselves and sync with the rest of your data.
+
 ### Folders, tags and search
 
 - Group pages and tasks in nested folders, and color them with tags.
 - Search the whole app from the Search section or with **Ctrl+F**.
+- Eight **Ctrl** shortcuts open the main actions. Change their keys in **Settings → Keyboard shortcuts**.
 
 ### Journal
 
@@ -76,12 +84,34 @@
 
 - Use your own key for Anthropic, OpenAI, Google or OpenRouter, sign in with ChatGPT in the Windows app, or connect to a local Ollama.
 - Choose which sections the AI can see, and whether it can only read or also write.
+- Open the chat on the right of any screen with **Ctrl+J** or the tab on the edge. The AI can edit the page, schedule or board you have open; close the label above the text box to stop sharing it.
+- Type `@` to choose a page, schedule, board, task or event. Mentioning something lets the AI edit it, even if its section is read only.
 - Everything the AI writes can be undone.
+
+### GitHub (optional)
+
+- Connect your account in **Settings → GitHub** with a classic personal access token that has the `repo` and `notifications` permissions. The GitHub section only appears once you connect.
+- See your inbox, issues and pull requests, give them a priority and a status, and turn them into tasks.
+- This section needs internet access. Priorities and statuses stay on your devices; marking a notification as read or done does change it on GitHub.
+
+### Android widgets
+
+- Tasks, Agenda, Calendar, Habits and Quick actions. Resize them: each one has a compact and a large layout.
+- They only use Meld: no other apps, accounts or services. Open Meld once so that they can show your data.
+- If the whole app is locked, the widgets hide your content.
+
+### Phone calendar (Android)
+
+- Import the calendars of your phone from **Settings → Your data**. Choose which ones, and merge them with the calendar of Meld or replace it. Meld only reads them.
+
+### Trash
+
+- Everything you delete goes to the trash, and stays there until you restore it or empty the trash.
 
 ### Language, look and backups
 
 - The app is in English by default. Switch to Spanish in **Settings → Appearance → App language**.
-- Choose a light or dark theme, and reduce animations.
+- Choose the Dark, Light, Graphite or Aqua theme, and reduce animations.
 - Export a JSON copy of your data, download a ZIP with your pages and entries in Markdown, or import a JSON copy.
 
 ## Privacy and storage
@@ -89,7 +119,7 @@
 - **App data** is stored locally in IndexedDB. Settings, including API keys, are kept in local storage.
 - **No account and no cloud storage.** Meld has no backend. P2P sync is optional; the signaling service and STUN can see connection metadata such as IP addresses, but not your content.
 - **AI under your control.** Your request and the context allowed by your settings go directly from your device to the provider you choose, which processes them under its own terms.
-- **API keys** are not encrypted by Meld. Use keys with spending limits and do not save them on shared devices. The ChatGPT session of the Windows app is encrypted with your Windows user account.
+- **API keys and the GitHub token** are not encrypted by Meld. Use keys with spending limits and do not save them on shared devices. The ChatGPT session of the Windows app is encrypted with your Windows user account.
 - **Updates** query the public GitHub Releases API.
 - **Fonts:** the interface requests Inter and JetBrains Mono from Google Fonts.
 
@@ -108,7 +138,7 @@ When a newer version is published, the app offers to download it, checks its SHA
 
 #### Updating from 1.5.0 or earlier
 
-Versions up to 1.5.0 used Electron. The first time you open the new version, it brings your data and settings from the old one. If the old version is open, close it and open Meld again.
+The first time you open the new version, it brings your data and settings from the old one. The installer uninstalls the old version, but not its data. If the old version is open, close it and open Meld again.
 
 You need to turn on biometric unlock and sign in with ChatGPT again. The old data is only read, never deleted, and stays in `%APPDATA%\meld`.
 
@@ -136,17 +166,17 @@ npm run dev
 
 ### Commands
 
-| Command                 | Use                                                      |
-| ----------------------- | -------------------------------------------------------- |
-| `npm run dev`           | Starts the interface in the browser.                     |
-| `npm run dev:desktop`   | Starts the Windows app in development mode.              |
-| `npm run build`         | Builds the interface into `dist/`.                       |
-| `npm run build:windows` | Builds the installer, the portable ZIP and `latest.yml`. |
-| `npm run build:android` | Builds the APK.                                          |
-| `npm run build:ios`     | Builds the interface and copies it to the iOS project.   |
-| `npm test`              | Runs the tests once.                                     |
-| `npm run lint`          | Runs ESLint.                                             |
-| `npm run typecheck`     | Checks the types.                                        |
+| Command                 | Use                                                    |
+| ----------------------- | ------------------------------------------------------ |
+| `npm run dev`           | Starts the interface in the browser.                   |
+| `npm run dev:desktop`   | Starts the Windows app in development mode.            |
+| `npm run build`         | Builds the interface into `dist/`.                     |
+| `npm run build:windows` | Builds the installer and the portable ZIP.             |
+| `npm run build:android` | Builds the APK.                                        |
+| `npm run build:ios`     | Builds the interface and copies it to the iOS project. |
+| `npm test`              | Runs the tests once.                                   |
+| `npm run lint`          | Runs ESLint.                                           |
+| `npm run typecheck`     | Checks the types.                                      |
 
 The Rust tests run with `cargo test --manifest-path src-tauri/Cargo.toml`. See [RELEASES.md](RELEASES.md) to publish a version.
 

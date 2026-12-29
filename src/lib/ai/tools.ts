@@ -3,7 +3,7 @@ import { db, ensureTag, newPage, newTask, uid, type Task } from "@/lib/db";
 import { assertJournalEditable } from "@/lib/journal";
 import { htmlToMarkdown, markdownToHtml } from "@/lib/markdown";
 import type { AccessMap } from "@/lib/settings";
-import { moveToTrash, restoreFromTrash } from "@/lib/trash";
+import { discard, moveToTrash, restoreFromTrash } from "@/lib/trash";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 export interface AiAction {
@@ -95,7 +95,7 @@ export function buildTools(access: AccessMap, report: Report): ToolSet {
           report({
             title: t("Task created"),
             detail: `${titulo}${task.due ? ` · ${fmt(task.due, task.hasTime)}` : ""}`,
-            undo: async () => void (await db.tasks.delete(task.id)),
+            undo: () => moveToTrash("task", task.id),
           });
           return {
             ok: true,
@@ -257,7 +257,7 @@ export function buildTools(access: AccessMap, report: Report): ToolSet {
           report({
             title: t("Page created"),
             detail: titulo,
-            undo: async () => void (await db.pages.delete(p.id)),
+            undo: () => moveToTrash("page", p.id),
           });
           return {
             ok: true,
@@ -377,7 +377,7 @@ export function buildTools(access: AccessMap, report: Report): ToolSet {
           report({
             title: t("Event created"),
             detail: `${titulo} · ${fmt(start, !todo_el_dia)}`,
-            undo: async () => void (await db.events.delete(ev.id)),
+            undo: async () => void (await discard("event", ev.id)),
           });
           return {
             ok: true,
@@ -480,7 +480,7 @@ export function buildTools(access: AccessMap, report: Report): ToolSet {
           report({
             title: t("Folder created"),
             detail: nombre,
-            undo: async () => void (await db.folders.delete(f.id)),
+            undo: async () => void (await discard("folder", f.id)),
           });
           return {
             ok: true,
@@ -512,7 +512,7 @@ export function buildTools(access: AccessMap, report: Report): ToolSet {
             report({
               title: t("Tag created"),
               detail: `#${task.name}`,
-              undo: async () => void (await db.tags.delete(task.id)),
+              undo: async () => void (await discard("tag", task.id)),
             });
           return {
             ok: true,
@@ -588,6 +588,15 @@ export const TOOL_LABELS: Record<string, string> = {
   crear_pagina: t("Creating page"),
   cambiar_icono_pagina: t("Changing icon"),
   anadir_a_pagina: t("Editing page"),
+  leer_elemento: t("Reading"),
+  editar_pagina: t("Editing page"),
+  editar_tarea_elegida: t("Editing task"),
+  editar_evento: t("Editing event"),
+  listar_horarios: t("Reading schedules"),
+  editar_horario: t("Editing schedule"),
+  editar_horario_completo: t("Editing schedule"),
+  listar_pizarras: t("Reading boards"),
+  editar_pizarra: t("Editing board"),
   listar_eventos: t("Checking calendar"),
   crear_evento: t("Creating event"),
   listar_carpetas: t("Checking folders"),

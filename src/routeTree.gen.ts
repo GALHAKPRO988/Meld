@@ -18,11 +18,14 @@ import { Route as ChatRouteImport } from './routes/chat'
 import { Route as ChatsRouteImport } from './routes/chats'
 import { Route as DiarioRouteImport } from './routes/diario'
 import { Route as EnlacesRouteImport } from './routes/enlaces'
+import { Route as GithubRouteImport } from './routes/github'
 import { Route as HabitosRouteImport } from './routes/habitos'
 import { Route as HorariosRouteImport } from './routes/horarios'
 import { Route as PapeleraRouteImport } from './routes/papelera'
 import { Route as TagsRouteImport } from './routes/tags'
 import { Route as TareasRouteImport } from './routes/tareas'
+import { Route as CanvasIndexRouteImport } from './routes/canvas.index'
+import { Route as CanvasBoardIdRouteImport } from './routes/canvas.$boardId'
 import { Route as PaginasIndexRouteImport } from './routes/paginas.index'
 import { Route as PaginasPageIdRouteImport } from './routes/paginas.$pageId'
 
@@ -71,6 +74,11 @@ const EnlacesRoute = EnlacesRouteImport.update({
   path: '/enlaces',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GithubRoute = GithubRouteImport.update({
+  id: '/github',
+  path: '/github',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HabitosRoute = HabitosRouteImport.update({
   id: '/habitos',
   path: '/habitos',
@@ -96,6 +104,16 @@ const TareasRoute = TareasRouteImport.update({
   path: '/tareas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CanvasIndexRoute = CanvasIndexRouteImport.update({
+  id: '/canvas/',
+  path: '/canvas/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CanvasBoardIdRoute = CanvasBoardIdRouteImport.update({
+  id: '/canvas/$boardId',
+  path: '/canvas/$boardId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PaginasIndexRoute = PaginasIndexRouteImport.update({
   id: '/paginas/',
   path: '/paginas/',
@@ -117,12 +135,15 @@ export interface FileRoutesByFullPath {
   '/chats': typeof ChatsRoute
   '/diario': typeof DiarioRoute
   '/enlaces': typeof EnlacesRoute
+  '/github': typeof GithubRoute
   '/habitos': typeof HabitosRoute
   '/horarios': typeof HorariosRoute
   '/papelera': typeof PapeleraRoute
   '/tags': typeof TagsRoute
   '/tareas': typeof TareasRoute
+  '/canvas/$boardId': typeof CanvasBoardIdRoute
   '/paginas/$pageId': typeof PaginasPageIdRoute
+  '/canvas/': typeof CanvasIndexRoute
   '/paginas/': typeof PaginasIndexRoute
 }
 export interface FileRoutesByTo {
@@ -135,12 +156,15 @@ export interface FileRoutesByTo {
   '/chats': typeof ChatsRoute
   '/diario': typeof DiarioRoute
   '/enlaces': typeof EnlacesRoute
+  '/github': typeof GithubRoute
   '/habitos': typeof HabitosRoute
   '/horarios': typeof HorariosRoute
   '/papelera': typeof PapeleraRoute
   '/tags': typeof TagsRoute
   '/tareas': typeof TareasRoute
+  '/canvas/$boardId': typeof CanvasBoardIdRoute
   '/paginas/$pageId': typeof PaginasPageIdRoute
+  '/canvas': typeof CanvasIndexRoute
   '/paginas': typeof PaginasIndexRoute
 }
 export interface FileRoutesById {
@@ -154,12 +178,15 @@ export interface FileRoutesById {
   '/chats': typeof ChatsRoute
   '/diario': typeof DiarioRoute
   '/enlaces': typeof EnlacesRoute
+  '/github': typeof GithubRoute
   '/habitos': typeof HabitosRoute
   '/horarios': typeof HorariosRoute
   '/papelera': typeof PapeleraRoute
   '/tags': typeof TagsRoute
   '/tareas': typeof TareasRoute
+  '/canvas/$boardId': typeof CanvasBoardIdRoute
   '/paginas/$pageId': typeof PaginasPageIdRoute
+  '/canvas/': typeof CanvasIndexRoute
   '/paginas/': typeof PaginasIndexRoute
 }
 export interface FileRouteTypes {
@@ -174,12 +201,15 @@ export interface FileRouteTypes {
     | '/chats'
     | '/diario'
     | '/enlaces'
+    | '/github'
     | '/habitos'
     | '/horarios'
     | '/papelera'
     | '/tags'
     | '/tareas'
+    | '/canvas/$boardId'
     | '/paginas/$pageId'
+    | '/canvas/'
     | '/paginas/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -192,12 +222,15 @@ export interface FileRouteTypes {
     | '/chats'
     | '/diario'
     | '/enlaces'
+    | '/github'
     | '/habitos'
     | '/horarios'
     | '/papelera'
     | '/tags'
     | '/tareas'
+    | '/canvas/$boardId'
     | '/paginas/$pageId'
+    | '/canvas'
     | '/paginas'
   id:
     | '__root__'
@@ -210,12 +243,15 @@ export interface FileRouteTypes {
     | '/chats'
     | '/diario'
     | '/enlaces'
+    | '/github'
     | '/habitos'
     | '/horarios'
     | '/papelera'
     | '/tags'
     | '/tareas'
+    | '/canvas/$boardId'
     | '/paginas/$pageId'
+    | '/canvas/'
     | '/paginas/'
   fileRoutesById: FileRoutesById
 }
@@ -229,12 +265,15 @@ export interface RootRouteChildren {
   ChatsRoute: typeof ChatsRoute
   DiarioRoute: typeof DiarioRoute
   EnlacesRoute: typeof EnlacesRoute
+  GithubRoute: typeof GithubRoute
   HabitosRoute: typeof HabitosRoute
   HorariosRoute: typeof HorariosRoute
   PapeleraRoute: typeof PapeleraRoute
   TagsRoute: typeof TagsRoute
   TareasRoute: typeof TareasRoute
+  CanvasBoardIdRoute: typeof CanvasBoardIdRoute
   PaginasPageIdRoute: typeof PaginasPageIdRoute
+  CanvasIndexRoute: typeof CanvasIndexRoute
   PaginasIndexRoute: typeof PaginasIndexRoute
 }
 
@@ -303,6 +342,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnlacesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/github': {
+      id: '/github'
+      path: '/github'
+      fullPath: '/github'
+      preLoaderRoute: typeof GithubRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/habitos': {
       id: '/habitos'
       path: '/habitos'
@@ -338,6 +384,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TareasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/canvas/': {
+      id: '/canvas/'
+      path: '/canvas'
+      fullPath: '/canvas/'
+      preLoaderRoute: typeof CanvasIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/canvas/$boardId': {
+      id: '/canvas/$boardId'
+      path: '/canvas/$boardId'
+      fullPath: '/canvas/$boardId'
+      preLoaderRoute: typeof CanvasBoardIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/paginas/': {
       id: '/paginas/'
       path: '/paginas'
@@ -365,12 +425,15 @@ const rootRouteChildren: RootRouteChildren = {
   ChatsRoute: ChatsRoute,
   DiarioRoute: DiarioRoute,
   EnlacesRoute: EnlacesRoute,
+  GithubRoute: GithubRoute,
   HabitosRoute: HabitosRoute,
   HorariosRoute: HorariosRoute,
   PapeleraRoute: PapeleraRoute,
   TagsRoute: TagsRoute,
   TareasRoute: TareasRoute,
+  CanvasBoardIdRoute: CanvasBoardIdRoute,
   PaginasPageIdRoute: PaginasPageIdRoute,
+  CanvasIndexRoute: CanvasIndexRoute,
   PaginasIndexRoute: PaginasIndexRoute,
 }
 export const routeTree = rootRouteImport

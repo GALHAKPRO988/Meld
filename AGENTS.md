@@ -23,15 +23,30 @@ cargo test --manifest-path src-tauri/Cargo.toml   # when src-tauri/ changes
 - Do not translate identifiers that are saved or shared: route paths (`/tareas`), section ids (`"diario"`), AI tool names, default event ids. Changing them breaks existing data.
 - Do not change the look of the app unless the task asks for it.
 - Database changes need a new `this.version(n)` in `src/lib/db.ts`. New tables must also be added to `src/lib/backup.ts` and, if they sync, to `tableNames` in `src/lib/sync-p2p.ts`.
+- Deleting always goes through `src/lib/trash.ts`: `moveToTrash` for pages and tasks, `discard` for the rest. Do not call `delete()` on what the user sees.
+- Ask with `ask()` from `src/lib/ui.ts`, never with `window.confirm` or `window.prompt`.
+- Every change that users notice gets a line in `public/changelog/latest.md` in the same task.
 - `src/routeTree.gen.ts` is generated. Do not edit it.
 
 ## Desktop
 
 - The interface only talks to Rust through `src/lib/desktop.ts`. `isDesktop` tells whether it is running there.
 - Rust commands return errors as `message` or `message|detail`. The message is an English key of the dictionary.
+- Shortcuts live in `src/lib/shortcuts.ts` and always need Ctrl. Do not add key handlers for them elsewhere.
 - Memory matters: the goal is about 80 MB in use. Load heavy libraries with `import()`, and measure the whole process tree, WebView2 included, before and after adding one.
 - The updater of published versions looks for `Meld-Setup_v<version>.exe` and its SHA-256 in the latest GitHub release. Do not rename the release files.
-- `%APPDATA%\meld` holds the data of the Electron versions (1.5.0 and earlier). Never change or delete it. `src-tauri/src/old_data.rs` reads a copy of it and `src/lib/old-data.ts` imports it on the first start.
+- `%APPDATA%\meld` holds the data of the versions 1.5.0 and earlier. Never change or delete it. `src-tauri/src/old_data.rs` reads a copy of it and `src/lib/old-data.ts` imports it on the first start.
+
+## Android widgets
+
+- `src/lib/widgets.ts` sends the data and `android/app/src/main/java/net/seacraft2/meld/` draws it: `WidgetsPlugin` is the bridge, `WidgetData` works out what belongs to today and `MeldWidgets` has the five widgets.
+- Their texts are Android resources in `values/widgets.xml` and `values-es/widgets.xml`.
+- With the whole app locked, no user data may reach the widgets.
+
+## AI
+
+- `src/lib/ai/tools.ts` follows the access of each section. `item-tools.ts` edits the open or mentioned items, which the user allows by opening or mentioning them.
+- Every tool that writes must call `report` with an `undo`.
 
 ## Known debt
 

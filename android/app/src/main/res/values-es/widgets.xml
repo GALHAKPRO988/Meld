@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_add">Añadir</string>
+    <string name="widget_tasks">Tareas</string>
+    <string name="widget_tasks_description">Lo que toca hoy y lo siguiente</string>
+    <string name="widget_agenda">Agenda</string>
+    <string name="widget_agenda_description">Tus próximos eventos</string>
+    <string name="widget_month">Calendario</string>
+    <string name="widget_month_description">El día de hoy o el mes entero</string>
+    <string name="widget_habits">Hábitos</string>
+    <string name="widget_habits_description">Lo que te queda por hacer hoy</string>
+    <string name="widget_quick">Acciones rápidas</string>
+    <string name="widget_quick_description">Crea una tarea, página o pizarra, o pregunta a la IA</string>
+    <string name="widget_quick_task">Tarea</string>
+    <string name="widget_quick_page">Página</string>
+    <string name="widget_quick_board">Pizarra</string>
+    <string name="widget_quick_chat">IA</string>
+    <string name="widget_no_tasks">Nada pendiente. Toca para añadir una tarea.</string>
+    <string name="widget_no_events">No hay próximos eventos.</string>
+    <string name="widget_no_habits">Toca para crear tu primer hábito.</string>
+    <string name="widget_locked">Meld está bloqueado</string>
+    <string name="widget_for_today">para hoy</string>
+    <string name="widget_events_today">eventos hoy</string>
+    <string name="widget_today">Hoy</string>
+    <string name="widget_overdue">Atrasada</string>
+    <string name="widget_all_day">Todo el día</string>
+</resources>

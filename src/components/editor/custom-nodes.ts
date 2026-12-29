@@ -1,8 +1,46 @@
 import { t } from "@/lib/i18n";
-import { Extension, Node, mergeAttributes } from "@tiptap/core";
+import { Extension, Mark, Node, mergeAttributes } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+/** The colors are in styles.css. The ids are saved in the pages. */
+export const TEXT_GRADIENTS = [
+  { id: "phoenix", label: t("Phoenix") },
+  { id: "sunset", label: t("Sunset") },
+  { id: "ocean", label: t("Ocean") },
+  { id: "aurora", label: t("Aurora") },
+  { id: "candy", label: t("Candy") },
+  { id: "forest", label: t("Forest") },
+  { id: "gold", label: t("Gold") },
+  { id: "silver", label: t("Silver") },
+];
+
+export const TextGradient = Mark.create({
+  name: "textGradient",
+  // Innermost, so that the background and highlight colors stay behind the letters.
+  priority: 10,
+  addAttributes() {
+    return {
+      id: {
+        parseHTML: (element) => element.getAttribute("data-gradient"),
+        renderHTML: ({ id }) => ({ "data-gradient": id }),
+      },
+    };
+  },
+  parseHTML() {
+    return [
+      {
+        tag: "span[data-gradient]",
+        getAttrs: (element) =>
+          TEXT_GRADIENTS.some(({ id }) => id === element.getAttribute("data-gradient")) && null,
+      },
+    ];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", HTMLAttributes, 0];
+  },
+});
+
 export type CalloutType = "info" | "warning" | "success" | "error";
 export const CALLOUT_TYPES: {
   value: CalloutType;

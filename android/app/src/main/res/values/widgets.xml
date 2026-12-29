@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_add">Add</string>
+    <string name="widget_tasks">Tasks</string>
+    <string name="widget_tasks_description">What is due today and next</string>
+    <string name="widget_agenda">Agenda</string>
+    <string name="widget_agenda_description">Your next events</string>
+    <string name="widget_month">Calendar</string>
+    <string name="widget_month_description">Today or the whole month</string>
+    <string name="widget_habits">Habits</string>
+    <string name="widget_habits_description">What is left to do today</string>
+    <string name="widget_quick">Quick actions</string>
+    <string name="widget_quick_description">Create a task, page or board, or ask the AI</string>
+    <string name="widget_quick_task">Task</string>
+    <string name="widget_quick_page">Page</string>
+    <string name="widget_quick_board">Board</string>
+    <string name="widget_quick_chat">AI</string>
+    <string name="widget_no_tasks">Nothing pending. Tap to add a task.</string>
+    <string name="widget_no_events">No upcoming events.</string>
+    <string name="widget_no_habits">Tap to create your first habit.</string>
+    <string name="widget_locked">Meld is locked</string>
+    <string name="widget_for_today">for today</string>
+    <string name="widget_events_today">events today</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_overdue">Overdue</string>
+    <string name="widget_all_day">All day</string>
+</resources>

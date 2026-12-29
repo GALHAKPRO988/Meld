@@ -22,6 +22,9 @@ export async function exportAll() {
     habits,
     habitLogs,
     schedules,
+    boards,
+    githubItems,
+    trash,
   ] = await Promise.all([
     db.pages.toArray(),
     db.tasks.toArray(),
@@ -36,6 +39,9 @@ export async function exportAll() {
     db.habits.toArray(),
     db.habitLogs.toArray(),
     db.schedules.toArray(),
+    db.boards.toArray(),
+    db.githubItems.toArray(),
+    db.trash.toArray(),
   ]);
   const att = await Promise.all(
     attachments.map(async (a) => ({
@@ -63,6 +69,9 @@ export async function exportAll() {
     habits,
     habitLogs,
     schedules,
+    boards,
+    githubItems,
+    trash,
   };
 }
 function download(blob: Blob, filename: string) {
@@ -138,6 +147,9 @@ export async function importJson(file: File) {
       db.habits,
       db.habitLogs,
       db.schedules,
+      db.boards,
+      db.githubItems,
+      db.trash,
     ],
     async () => {
       await db.pages.bulkPut(data.pages ?? []);
@@ -153,6 +165,9 @@ export async function importJson(file: File) {
       await db.habits.bulkPut(data.habits ?? []);
       await db.habitLogs.bulkPut(data.habitLogs ?? []);
       await db.schedules.bulkPut(data.schedules ?? []);
+      await db.boards.bulkPut(data.boards ?? []);
+      await db.githubItems.bulkPut(data.githubItems ?? []);
+      await db.trash.bulkPut(data.trash ?? []);
     },
   );
 }

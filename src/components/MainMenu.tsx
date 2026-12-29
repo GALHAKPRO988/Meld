@@ -1,13 +1,20 @@
 import { t } from "@/lib/i18n";
 import { SECTION_ICONS } from "@/components/AccessList";
-import { SECTION_LABELS, SECTION_ORDER, type SectionId } from "@/lib/settings";
+import { SECTION_LABELS, SECTION_ORDER, useSettings, type SectionId } from "@/lib/settings";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bookmark, Flame, History, House, Search, Trash2 } from "lucide-react";
+import { Bookmark, Flame, Github, History, House, Search, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 export const SECTION_ROUTES: Record<
   SectionId,
-  "/calendario" | "/paginas" | "/tareas" | "/carpetas" | "/tags" | "/diario"
+  | "/calendario"
+  | "/paginas"
+  | "/tareas"
+  | "/carpetas"
+  | "/tags"
+  | "/diario"
+  | "/horarios"
+  | "/canvas"
 > = {
   calendario: "/calendario",
   paginas: "/paginas",
@@ -15,14 +22,15 @@ export const SECTION_ROUTES: Record<
   carpetas: "/carpetas",
   tags: "/tags",
   diario: "/diario",
-  // @ts-expect-error types lost in the 1.5.0 recovery
   horarios: "/horarios",
+  canvas: "/canvas",
 };
 
 /** Main menu that melts out of the top-left button. */
 export function MainMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState("");
   const navigate = useNavigate();
+  const githubLogin = useSettings((s) => s.githubLogin);
   useEffect(() => {
     if (!open) setQ("");
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -174,6 +182,16 @@ export function MainMenu({ open, onClose }: { open: boolean; onClose: () => void
                   <History className="h-4 w-4" strokeWidth={1.7} />
                   {` ${t("Previous Chats")}`}
                 </Link>
+                {githubLogin && (
+                  <Link
+                    to="/github"
+                    onClick={onClose}
+                    className="col-span-2 flex h-10 items-center justify-center gap-2 rounded-xl text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <Github className="h-4 w-4" strokeWidth={1.7} />
+                    GitHub
+                  </Link>
+                )}
                 <Link
                   to="/enlaces"
                   onClick={onClose}

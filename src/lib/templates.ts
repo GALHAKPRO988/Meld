@@ -1,6 +1,7 @@
 import { language, t } from "@/lib/i18n";
 import { BUILTIN_TEMPLATES, db, uid } from "@/lib/db";
-import { markdownToHtml } from "@/lib/markdown";
+import { htmlToMarkdown, markdownToHtml } from "@/lib/markdown";
+import { detachTaskBlocks } from "@/lib/task-blocks";
 let loadingBuiltins: any = null;
 export function ensureBuiltinTemplates() {
   if (loadingBuiltins) return loadingBuiltins;
@@ -31,8 +32,10 @@ export function ensureBuiltinTemplates() {
   return loadingBuiltins;
 }
 export async function saveTemplate(template) {
+  const html = detachTaskBlocks(template.html);
   const saved = {
     ...template,
+    ...(html !== template.html && { html, markdown: htmlToMarkdown(html) }),
     id: uid(),
     createdAt: Date.now(),
   };

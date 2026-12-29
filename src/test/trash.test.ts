@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db, newPage, newTask } from "@/lib/db";
 import {
+  discard,
   emptyTrash,
   getTrashItems,
   moveToTrash,
@@ -51,5 +52,59 @@ describe("trash", () => {
     expect(await db.pages.get("page")).toBeUndefined();
     expect(await db.tasks.count()).toBe(0);
     expect(await getTrashItems()).toEqual([]);
+  });
+
+  it("moves a habit with its record and brings both back", async () => {
+    const now = Date.now();
+    await db.habits.add({
+      id: "habit",
+      title: "Leer",
+      icon: "📚",
+      color: "#10b981",
+      targetDaysPerWeek: 7,
+      archived: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.habitLogs.add({ id: "log", habitId: "habit", date: "2026-12-28", completed: true });
+
+    const undo = await discard("habit", "habit");
+    expect(await db.habits.count()).toBe(0);
+    expect(await db.habitLogs.count()).toBe(0);
+    expect((await getTrashItems())[0]).toMatchObject({ kind: "habit", title: "Leer" });
+
+    await undo();
+    expect((await db.habits.get("habit"))?.title).toBe("Leer");
+    expect(await db.habitLogs.count()).toBe(1);
+    expect(await getTrashItems()).toEqual([]);
+  });
+
+  it("puts back only what is still where the deleted folder left it", async () => {
+    const now = Date.now();
+    const folder = { icon: "📁", color: "#10b981", createdAt: now, updatedAt: now };
+    await db.folders.bulkAdd([
+      { ...folder, id: "a", name: "A", parentId: null },
+      { ...folder, id: "b", name: "B", parentId: null },
+    ] as never[]);
+    await db.pages.bulkAdd([
+      newPage({ id: "stays", folderId: "a" }),
+      newPage({ id: "moved", folderId: "a" }),
+    ]);
+    const undo = await discard("folder", "a");
+    expect((await db.pages.get("stays"))?.folderId).toBeNull();
+    await db.pages.update("moved", { folderId: "b" });
+    await undo();
+    expect((await db.pages.get("stays"))?.folderId).toBe("a");
+    expect((await db.pages.get("moved"))?.folderId).toBe("b");
+  });
+
+  it("gives a restored tag to the new one with the same name", async () => {
+    await db.tags.add({ id: "old", name: "casa", color: "#10b981" } as never);
+    await db.pages.add(newPage({ id: "page", tagIds: ["old"] }));
+    const undo = await discard("tag", "old");
+    await db.tags.add({ id: "new", name: "casa", color: "#10b981" } as never);
+    await undo();
+    expect(await db.tags.count()).toBe(1);
+    expect((await db.pages.get("page"))?.tagIds).toEqual(["new"]);
   });
 });

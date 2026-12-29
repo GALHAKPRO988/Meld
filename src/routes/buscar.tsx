@@ -5,13 +5,19 @@ import { useSettings } from "@/lib/settings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { motion } from "framer-motion";
-import { BookHeart, CalendarDays, FileText, Search, SquareCheckBig, Tag } from "lucide-react";
+import {
+  BookHeart,
+  Presentation,
+  CalendarDays,
+  FileText,
+  Search,
+  SquareCheckBig,
+  Tag,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { z } from "zod";
 export const Route = createFileRoute("/buscar")({
-  validateSearch: z.object({
-    q: z.string().optional(),
-  }),
+  validateSearch: (search): { q?: string } =>
+    typeof search["q"] === "string" ? { q: search["q"] } : {},
   head: () => ({ meta: [{ title: t("Search · Meld") }] }),
   component: SearchScreen,
 });
@@ -46,11 +52,12 @@ function SearchScreen() {
   const results = useLiveQuery(async () => {
     if (!query) return null;
     const has = (s) => s.toLowerCase().includes(query);
-    const [pages, tasks, events, tags, journal] = await Promise.all([
+    const [pages, tasks, events, tags, boards, journal] = await Promise.all([
       db.pages.toArray(),
       db.tasks.toArray(),
       db.events.toArray(),
       db.tags.toArray(),
+      db.boards.toArray(),
       journalEnabled ? db.journal.toArray() : Promise.resolve([]),
     ]);
     return {
@@ -58,6 +65,9 @@ function SearchScreen() {
       tasks: tasks.filter((t) => !t.deletedAt && (has(t.title) || has(t.notes))).slice(0, 10),
       events: events.filter((e) => has(e.title) || has(e.description)).slice(0, 10),
       tags: tags.filter((t) => has(t.name)).slice(0, 10),
+      boards: boards
+        .filter((board) => has(board.title) || board.items.some((item) => has(item.text ?? "")))
+        .slice(0, 10),
       journal: journal.filter((j) => has(j.markdown)).slice(0, 10),
     };
   }, [query, journalEnabled]);
@@ -119,6 +129,20 @@ function SearchScreen() {
               {results.tags.map((t) => (
                 <Link key={t.id} to="/tags" className={rowCls}>
                   #{t.name}
+                </Link>
+              ))}
+            </Group>
+          ) : null}
+          {results?.boards.length ? (
+            <Group title="Canvas" icon={<Presentation className="h-3.5 w-3.5" />}>
+              {results.boards.map((board) => (
+                <Link
+                  key={board.id}
+                  to="/canvas/$boardId"
+                  params={{ boardId: board.id }}
+                  className={rowCls}
+                >
+                  {board.title || t("Untitled board")}
                 </Link>
               ))}
             </Group>
