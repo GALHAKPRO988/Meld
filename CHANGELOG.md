@@ -18,7 +18,7 @@
 
 ### 🐙 GitHub (optional)
 
-- Connect your account in Settings to see your inbox, issues and pull requests, and give them a priority and a status. It needs internet access.
+- Connect your account in Settings to see your issues and pull requests together or apart, and your inbox. Give them a priority and a status. It needs internet access.
 - Open an issue or pull request without leaving Meld: its text, labels, reviews and every answer, with a button to view or answer it on GitHub.
 
 ### 📱 Android

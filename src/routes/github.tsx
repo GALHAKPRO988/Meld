@@ -38,7 +38,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-type Tab = "inbox" | "issues" | "pulls";
+type Tab = "all" | "inbox" | "issues" | "pulls";
 type Data = { login: string; items: GithubIssue[]; inbox: GithubNotification[]; loadedAt: number };
 
 /** Kept while the app is open, so that coming back to the tab is instant. */
@@ -196,7 +196,7 @@ function GithubPage() {
   const [data, setData] = useState(lastData?.login === login ? lastData : null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<Tab>("inbox");
+  const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
   const saved = useLiveQuery(() => db.githubItems.toArray(), []);
   const organized = useMemo(() => new Map(saved?.map((item) => [item.id, item])), [saved]);
@@ -263,7 +263,7 @@ function GithubPage() {
   const inbox = data?.inbox.filter(matches) ?? [];
   const all = data?.items ?? [];
   const items = sortGithub(
-    all.filter((item) => item.isPull === (tab === "pulls") && matches(item)),
+    all.filter((item) => (tab === "all" || item.isPull === (tab === "pulls")) && matches(item)),
     organized,
   );
   const count = (pulls: boolean) => all.filter((item) => item.isPull === pulls).length;
@@ -287,16 +287,19 @@ function GithubPage() {
       />
       <div className="flex flex-col gap-4 px-4 lg:px-8">
         <div className="flex flex-wrap items-center gap-3">
-          <GlassSegmented
-            layoutId="github-tab"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: "inbox", label: `${t("Inbox")} ${data?.inbox.length ?? ""}` },
-              { value: "issues", label: `Issues ${data ? count(false) : ""}` },
-              { value: "pulls", label: `Pull requests ${data ? count(true) : ""}` },
-            ]}
-          />
+          <div className="no-scrollbar max-w-full overflow-x-auto rounded-full">
+            <GlassSegmented
+              layoutId="github-tab"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "all", label: `${t("All")} ${data ? all.length : ""}` },
+                { value: "inbox", label: `${t("Inbox")} ${data?.inbox.length ?? ""}` },
+                { value: "issues", label: `Issues ${data ? count(false) : ""}` },
+                { value: "pulls", label: `Pull requests ${data ? count(true) : ""}` },
+              ]}
+            />
+          </div>
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
