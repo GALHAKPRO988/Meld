@@ -1,4 +1,4 @@
-// Builds the Windows files of a GitHub release into release/.
+// Builds the Windows files of a GitHub release into release/ folder.
 import { execSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import JSZip from "jszip";

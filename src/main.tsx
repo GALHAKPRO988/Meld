@@ -12,7 +12,7 @@ const root = createRoot(document.getElementById("root")!);
 void bringOldData(() =>
   root.render(
     <p className="grid h-dvh place-items-center bg-background text-sm text-muted-foreground">
-      {t("Bringing your data from the previous version…")}
+      {t("Bringing your data from the previous version… Please wait")}
     </p>,
   ),
 ).then(() =>

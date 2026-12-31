@@ -955,7 +955,7 @@ html.sidebar-collapsed {
   --sidebar-w: 88px;
 }
 
-/* No scrollbars: every area scrolls with the wheel, the touchpad, the keyboard or a finger. */
+/* No scrollbars: every area scrolls with the wheel, the touchpad, the keyboard or a finger. (Changed in v2.0) */
 * {
   scrollbar-width: none;
 }
