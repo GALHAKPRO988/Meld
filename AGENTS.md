@@ -1,4 +1,4 @@
-# Working on Meld
+# Working on Meld (Current Version: v2.0.0)
 
 Meld is a local-first organizer. One React interface (`src/`) runs in three shells: Tauri on Windows (`src-tauri/`), Capacitor on Android and iOS, and the browser.
 
